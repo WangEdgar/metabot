@@ -13,3 +13,8 @@ ios/MetaBot/.swiftpm/
 ios/MetaBot/Pods/
 ios/MetaBot/MetaBot.xcworkspace/xcuserdata/
 ios/AuthKey*.p8
+# MetaBot Local Configuration Protection
+data/*.json
+.local-backup/*
+logs/*
+temp/*
