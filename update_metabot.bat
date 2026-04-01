@@ -4,26 +4,32 @@ title MetaBot Safe Update
 
 echo ===================================================
 echo   MetaBot Safe Update (Conflict Protected)
-echo   Local translations will NOT be overwritten.
+echo   Local-zh branch keeps ALL local customizations.
 echo ===================================================
 echo.
 cd /d "%~dp0"
 
-echo [1/4] Saving local changes before update...
+REM Verify we are on local-zh before doing anything
+echo [Check] Verifying current branch...
+for /f %%b in ('git rev-parse --abbrev-ref HEAD') do set BRANCH=%%b
+if not "%BRANCH%"=="local-zh" (
+    echo Switching to local-zh branch...
+    git checkout local-zh
+)
+
+echo [1/4] Saving any unsaved local changes...
 git add .
-git commit -m "Auto-save local changes before update" >nul 2>&1
+git commit -m "Auto-save before update" >nul 2>&1
 echo Done.
 
 echo.
-echo [2/4] Fetching latest code from GitHub (main branch)...
-git checkout main
-git pull origin main
+echo [2/4] Fetching latest commits from GitHub (no branch switch)...
+git fetch origin main
 echo Done.
 
 echo.
-echo [3/4] Merging into local-zh branch (keeping local translations)...
-git checkout local-zh
-git merge main -X ours -m "Auto-merge: keep local zh translations"
+echo [3/4] Merging origin/main into local-zh (keeping local changes on conflict)...
+git merge origin/main -X ours -m "Auto-merge: keep local zh translations"
 echo Done.
 
 echo.
