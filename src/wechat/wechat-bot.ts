@@ -5,6 +5,7 @@ import type { IncomingMessage } from '../types.js';
 import { WechatClient, type ILinkMessage, type ILinkMessageItem } from './wechat-client.js';
 import { WechatSender } from './wechat-sender.js';
 import { MessageBridge } from '../bridge/message-bridge.js';
+import { wechatQrStore } from '../api/wechat-qr-store.js';
 
 export interface WechatBotHandle {
   name: string;
@@ -45,7 +46,8 @@ export async function startWechatBot(
     client.saveToken(dataDir, config.name);
   } else {
     // QR login (handles fetchConfig internally)
-    const { qrUrl } = await client.login();
+    const { qrUrl } = await client.login(config.name);
+    wechatQrStore.setConfirmed(config.name);
     botLogger.info({ qrUrl }, 'WeChat QR login completed');
     client.saveToken(dataDir, config.name);
   }

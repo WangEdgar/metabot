@@ -13,11 +13,12 @@ echo        This mode only requires web bots configuration
 echo.
 
 echo [CONFIG] Setting environment variables...
-set BOTS_CONFIG=%~dp0bots.json
+set BOTS_CONFIG=%~dp0bots_web_only.json
 set API_SECRET=gKlOCrh6uecXZL2a9FW3AI4y7BdMHsv1
 set API_PORT=9100
 set MEMORY_PORT=8100
 set NODE_TLS_REJECT_UNAUTHORIZED=0
+set SERVICE_LOG_FILE=%~dp0data\service.log
 
 echo   BOTS_CONFIG: %BOTS_CONFIG%
 echo   API_SECRET:  %API_SECRET%

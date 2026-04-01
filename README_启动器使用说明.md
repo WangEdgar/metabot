@@ -51,10 +51,10 @@
    - 打开所有服务页面
 
 2. **访问服务**: 启动后可以访问:
-   - Web界面: http://localhost:9250/web/
-   - API接口: http://localhost:9250/api/
-   - MetaMemory: http://localhost:8250/
-   - 健康检查: http://localhost:9250/api/health
+   - Web界面: http://localhost:9100/web/
+   - API接口: http://localhost:9100/api/
+   - MetaMemory: http://localhost:8100/
+   - 健康检查: http://localhost:9100/api/health
 
 3. **停止服务**: 点击"停止服务"按钮可以关闭所有MetaBot进程
 
@@ -92,7 +92,7 @@
 1. **首次使用**: 确保MetaBot项目目录中有 `start_fixed.bat` 文件
 2. **浏览器权限**: 允许弹出窗口以自动打开页面
 3. **本地存储**: 工具会使用浏览器的localStorage存储API令牌
-4. **端口占用**: 确保端口9250和8250未被其他程序占用
+4. **端口占用**: 确保端口9100和8100未被其他程序占用
 5. **安全提示**: API令牌仅用于本地开发环境
 
 ## 🔄 故障排除
@@ -101,12 +101,12 @@
 1. **服务无法启动**
    - 检查 `start_fixed.bat` 文件是否存在
    - 确认Node.js已正确安装
-   - 检查端口9250是否被占用
+   - 检查端口9100是否被占用
 
 2. **页面无法打开**
    - 允许浏览器弹出窗口
    - 检查服务是否成功启动
-   - 手动访问 http://localhost:9250/web/
+   - 手动访问 http://localhost:9100/web/
 
 3. **认证失败**
    - 点击"设置令牌"按钮

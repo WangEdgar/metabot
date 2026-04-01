@@ -1,7 +1,7 @@
 import { useRef, useCallback, useMemo } from 'react';
 import { useStore } from '../../store';
 import { useWebSocket } from '../../hooks/useWebSocket';
-import type { CardState } from '../../types';
+import type { CardState, FileAttachment } from '../../types';
 import { MessageList, InputBar, generateId } from '../chat';
 import s from './TeamChatPanel.module.css';
 
@@ -71,6 +71,11 @@ export function TeamChatPanel({ botName, onClose }: TeamChatPanelProps) {
     [sessionId, send],
   );
 
+  const handlePreview = useCallback((file: FileAttachment) => {
+    // TODO: implement file preview
+    console.log('Preview file:', file);
+  }, []);
+
   return (
     <div className={s.panel}>
       <div className={s.header}>
@@ -91,6 +96,7 @@ export function TeamChatPanel({ botName, onClose }: TeamChatPanelProps) {
           autoScrollRef={autoScrollRef}
           isRunning={isRunning}
           onAnswer={handleAnswer}
+          onPreview={handlePreview}
         />
       </div>
 

@@ -8,7 +8,7 @@
       "description": "编程和代码助手",
       "defaultWorkingDirectory": "D:\\\\Work\\\\Metabot",
       "maxTurns": 30,
-      "maxBudgetUsd": 1,
+      "maxBudgetUsd": 10000,
       "model": "claude-3-5-sonnet-20241022"
     },
     {
@@ -16,7 +16,7 @@
       "description": "文档编写和整理助手",
       "defaultWorkingDirectory": "D:\\\\Work\\\\Metabot",
       "maxTurns": 20,
-      "maxBudgetUsd": 0.5,
+      "maxBudgetUsd": 10000,
       "model": "claude-3-5-sonnet-20241022"
     },
     {
@@ -24,7 +24,17 @@
       "description": "通用问答助手",
       "defaultWorkingDirectory": "D:\\\\Work\\\\Metabot",
       "maxTurns": 15,
-      "maxBudgetUsd": 0.3,
+      "maxBudgetUsd": 10000,
+      "model": "claude-3-5-sonnet-20241022"
+    }
+  ],
+  "wechatBots": [
+    {
+      "name": "wechat-assistant",
+      "description": "微信 AI 小助手",
+      "defaultWorkingDirectory": "D:\\\\Work\\\\Metabot",
+      "maxTurns": 30,
+      "maxBudgetUsd": 10000,
       "model": "claude-3-5-sonnet-20241022"
     }
   ],

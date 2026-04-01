@@ -60,11 +60,21 @@
                 <button class="btn btn-secondary" onclick="checkStatus()">
                     <span>📊</span> 检查状态
                 </button>
+                <button class="btn btn-warning" onclick="updateService()">
+                    <span>🔄</span> 拉取官方更新
+                </button>
             </div>
             
             <div id="serviceStatus">
                 <p><span class="status status-checking"></span> 正在检查服务状态...</p>
             </div>
+        </div>
+        
+        <!-- WeChat QR Login Card -->
+        <div class="card" id="wechatQrCard" style="display:none">
+            <h3>📱 微信扫码登录</h3>
+            <p style="color:#666;font-size:13px;margin-bottom:12px">服务已启动，请用微信扫描以下二维码完成授权绑定。</p>
+            <div id="wechatQrEntries"></div>
         </div>
         
         <div class="card">
@@ -165,61 +175,56 @@
         }
         
         function startService() {
-            log('🚀 正在启动MetaBot服务...', 'info');
+            log('🚀 正在后台静默启动MetaBot服务（无黑框）...', 'info');
             updateServiceStatus('checking', '服务启动中...');
-            
-            try {
-                // 尝试1: 使用 ActiveXObject (兼容IE/Edge IE模式/HTA)
-                if (window.ActiveXObject || "ActiveXObject" in window) {
-                    const wsh = new ActiveXObject("WScript.Shell");
-                    
-                    // 获取当前目录路径
-                    let path = window.location.pathname;
-                    if (path.startsWith('/')) path = path.substring(1);
-                    path = decodeURIComponent(path);
-                    let dir = path.substring(0, path.lastIndexOf('/'));
-                    dir = dir.replace(/\//g, '\\');
-                    
-                    wsh.CurrentDirectory = dir;
-                    wsh.Run('cmd.exe /c start "" "start_web_only.bat"', 1, false);
-                    
-                    log('✅ 启动命令已在后台执行，请查看弹出的命令窗口', 'success');
-                    log('⏳ 服务启动需要约30秒，请耐心等待...', 'info');
-                    
-                    setTimeout(() => {
-                        checkStatus();
-                    }, 30000);
-                    return;
-                }
-            } catch (e) {
-                console.log("ActiveXObject 启动失败:", e);
-            }
 
-            // 尝试2: 现代浏览器无法通过代码直接执行bat，改为触发安装好的 metabot:// 协议
+            // 方式1: 通过 metabot:// 协议触发 VBScript 静默启动
             try {
-                log('🔄 正在通过 metabot:// 协议请求启动系统...', 'info');
-                
                 const iframe = document.createElement('iframe');
                 iframe.style.display = 'none';
                 iframe.src = 'metabot:start';
                 document.body.appendChild(iframe);
-                
-                setTimeout(() => {
-                    document.body.removeChild(iframe);
-                }, 1000);
-
-                log('✅ 尝试通过协议启动', 'success');
-                log('⚠️ 重要：如果浏览器弹出“打开 URL:MetaBot Protocol”提示，请务必【允许】！若没有反应，请先双击运行目录下的【安装浏览器启动协议.bat】', 'warning');
-                updateServiceStatus('checking', '等待服务运行...');
-                
-                // 30秒后检查状态
-                setTimeout(() => {
-                    checkStatus();
-                }, 30000);
-            } catch (error) {
-                log(`❌ 启动失败: ${error.message}`, 'error');
-                updateServiceStatus('offline', '启动失败');
+                setTimeout(() => document.body.removeChild(iframe), 1500);
+                log('✅ 已发送后台启动指令（服务正在静默运行中，无黑框）', 'success');
+                log('⚠️ 若浏览器弹出"打开 MetaBot Protocol"提示，请点击【允许】', 'warning');
+            } catch (e) {
+                log('❌ 启动失败，请手动双击 start_web_only.bat', 'error');
             }
+
+            updateServiceStatus('checking', '等待服务就绪...');
+            startBootLogPolling();
+        }
+
+        let bootLogTimer = null;
+        let lastBootLogLine = 0;
+
+        function startBootLogPolling() {
+            if (bootLogTimer) clearTimeout(bootLogTimer);
+            lastBootLogLine = 0;
+            pollBootLog();
+        }
+
+        function pollBootLog() {
+            fetch(`http://localhost:9100/api/boot-log?token=${API_TOKEN}`)
+                .then(r => r.json())
+                .then(data => {
+                    const lines = data.lines || [];
+                    // Only show new lines since last poll
+                    const newLines = lines.slice(lastBootLogLine);
+                    lastBootLogLine = lines.length;
+                    newLines.forEach(line => {
+                        // Strip ANSI color codes for clean display
+                        const clean = line.replace(/\x1B\[[0-9;]*m/g, '').trim();
+                        if (clean) log('📋 ' + clean, 'info');
+                    });
+                    // If service is online, stop polling
+                    checkStatus();
+                    bootLogTimer = setTimeout(pollBootLog, 2000);
+                })
+                .catch(() => {
+                    // Service not yet ready, keep polling
+                    bootLogTimer = setTimeout(pollBootLog, 2000);
+                });
         }
         
         function stopService() {
@@ -249,6 +254,40 @@
                 log('✅ 已发送停止协议指令', 'success');
                 updateServiceStatus('offline', '服务已尝试停止');
             }, 1000);
+        }
+        
+        function updateService() {
+            if (!confirm('这个操作会自动帮您拉取 GitHub 上的最新代码并编译它。由于使用了智能代码防冲突保护，不会覆盖您本地的界面汉化。是否继续更新？')) {
+                return;
+            }
+            log('🔄 正在唤起安全的官方拉取更新程序...', 'info');
+            
+            try {
+                if (window.ActiveXObject || "ActiveXObject" in window) {
+                    const wsh = new ActiveXObject("WScript.Shell");
+                    let path = window.location.pathname;
+                    if (path.startsWith('/')) path = path.substring(1);
+                    path = decodeURIComponent(path);
+                    let dir = path.substring(0, path.lastIndexOf('/'));
+                    dir = dir.replace(/\//g, '\\');
+                    wsh.CurrentDirectory = dir;
+                    wsh.Run('cmd.exe /c start "" "update_metabot.bat"', 1, false);
+                    log('✅ 更新程序已弹窗启动，黑框跑完所有进度并自动关闭前，请耐心等待！', 'warning');
+                    return;
+                }
+            } catch (e) {}
+
+            const iframe = document.createElement('iframe');
+            iframe.style.display = 'none';
+            iframe.src = 'metabot:update';
+            document.body.appendChild(iframe);
+            
+            setTimeout(() => {
+                document.body.removeChild(iframe);
+            }, 1000);
+
+            log('✅ 尝试唤起安全更新程序', 'success');
+            log('⚠️ 若提示打开“MetaBot Protocol”，请务必点击【允许】！耐心等待黑色终端框跑完进度后即可体验新版。', 'warning');
         }
         
         function checkStatus() {
@@ -359,11 +398,50 @@
             // 检查现有令牌
             const existingToken = localStorage.getItem('apiToken');
             if (existingToken) {
-                log(`🔑 检测到已有认证令牌`, 'success');
+                log('🔑 检测到已有认证令牌', 'success');
             } else {
                 log('ℹ️ 未检测到认证令牌，建议点击"设置令牌到浏览器"', 'info');
             }
+
+            // 启动轮询微信二维码状态
+            pollWechatQr();
         };
+
+        let qrPollingTimer = null;
+
+        function pollWechatQr() {
+            if (qrPollingTimer) clearTimeout(qrPollingTimer);
+            fetch(`http://localhost:9100/api/wechat/qr-status?token=${API_TOKEN}`)
+                .then(r => r.json())
+                .then(data => {
+                    const entries = data.entries || [];
+                    const pending = entries.filter(e => e.status === 'pending');
+                    const card = document.getElementById('wechatQrCard');
+                    const container = document.getElementById('wechatQrEntries');
+                    if (pending.length > 0) {
+                        card.style.display = '';
+                        container.innerHTML = pending.map(e => `
+                            <div style="text-align:center;padding:10px 0">
+                                <p style="font-weight:600;margin-bottom:8px">🤖 ${e.botName}</p>
+                                <iframe
+                                    src="${e.qrUrl}"
+                                    style="width:260px;height:260px;border:none;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.15)"
+                                    sandbox="allow-scripts allow-same-origin"
+                                ></iframe>
+                                <p style="font-size:12px;color:#666;margin-top:8px">用微信扫描上方二维码即可绑定</p>
+                                <a href="${e.qrUrl}" target="_blank" style="font-size:12px;color:#2196F3">无法扫描？点此在新标签页打开</a>
+                            </div>
+                        `).join('<hr style="margin:8px 0">');
+                    } else {
+                        card.style.display = 'none';
+                        container.innerHTML = '';
+                    }
+                })
+                .catch(() => { /* service not running yet */ });
+
+            // Poll every 3 seconds while waiting for QR
+            qrPollingTimer = setTimeout(pollWechatQr, 3000);
+        }
     </script>
 </body>
 </html>

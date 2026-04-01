@@ -6,7 +6,7 @@
 import { useRef, useCallback, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
 import { useWebSocket } from '../../../hooks/useWebSocket';
-import type { CardState } from '../../../types';
+import type { CardState, FileAttachment } from '../../../types';
 import {
   MessageList,
   InputBar,
@@ -99,6 +99,11 @@ export function ChatSidePanel({ botName, botStatus, onClose }: ChatSidePanelProp
     [sessionId, send],
   );
 
+  const handlePreview = useCallback((file: FileAttachment) => {
+    // TODO: implement file preview
+    console.log('Preview file:', file);
+  }, []);
+
   // Status badge
   const statusColor = botStatus?.status === 'busy' ? '#ff9800' : botStatus?.status === 'error' ? '#f44336' : '#4caf50';
   const statusText = botStatus?.status || 'idle';
@@ -129,6 +134,7 @@ export function ChatSidePanel({ botName, botStatus, onClose }: ChatSidePanelProp
           messages={messages}
           autoScrollRef={autoScrollRef}
           onAnswer={handleAnswer}
+          onPreview={handlePreview}
         />
       </div>
 

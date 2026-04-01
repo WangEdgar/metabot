@@ -112,7 +112,7 @@ export class WechatClient {
 
   // --- Auth ---
 
-  async login(): Promise<{ botToken: string; qrUrl: string }> {
+  async login(botName = 'wechat'): Promise<{ botToken: string; qrUrl: string }> {
     this.logger.info('Starting WeChat iLink QR login...');
 
     const qrRes = await this.request<QrCodeResponse>('GET', '/ilink/bot/get_bot_qrcode?bot_type=3', undefined, false);
@@ -120,6 +120,12 @@ export class WechatClient {
     const qrId = qrRes.qrcode;
 
     this.logger.info({ qrUrl, qrId }, 'QR code generated — scan with WeChat');
+
+    // Store in QR store so the Web Launcher can display it
+    try {
+      const { wechatQrStore } = await import('../api/wechat-qr-store.js');
+      wechatQrStore.setPending(botName, qrUrl);
+    } catch { /* non-critical */ }
 
     // Print QR URL for terminal access
     console.log('\n=== WeChat QR Login ===');

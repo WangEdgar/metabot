@@ -55,8 +55,8 @@ export function InputBar({ connected, isRunning, onSend, onStop, onStartCall, ca
   const streamRef = useRef<MediaStream | null>(null);
   const touchStartYRef = useRef(0);
   const cancelledRef = useRef(false);
-  const durationTimerRef = useRef<any>(null);
-  const partialTimerRef = useRef<any>(null);
+  const durationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const partialTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const partialBusyRef = useRef(false);
   const recordingRef = useRef(false); // guard against double-start
 
@@ -85,7 +85,7 @@ export function InputBar({ connected, isRunning, onSend, onStop, onStartCall, ca
       }
       if (durationTimerRef.current) {
         clearInterval(durationTimerRef.current);
-        durationTimerRef.current = undefined;
+        durationTimerRef.current = null;
       }
       useStreamingRef.current = false;
       recordingRef.current = false;
@@ -256,7 +256,7 @@ export function InputBar({ connected, isRunning, onSend, onStop, onStartCall, ca
     // Clear duration timer (common to both paths)
     if (durationTimerRef.current) {
       clearInterval(durationTimerRef.current);
-      durationTimerRef.current = undefined;
+      durationTimerRef.current = null;
     }
     setCancelHint(false);
 
@@ -287,7 +287,7 @@ export function InputBar({ connected, isRunning, onSend, onStop, onStartCall, ca
     if (partialTimerRef.current) {
       clearInterval(partialTimerRef.current as unknown as ReturnType<typeof setInterval>);
       clearTimeout(partialTimerRef.current);
-      partialTimerRef.current = undefined;
+      partialTimerRef.current = null;
     }
     partialBusyRef.current = false;
   }, [stopASR]);

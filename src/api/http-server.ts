@@ -1,4 +1,5 @@
 import * as http from 'node:http';
+import * as fs from 'node:fs';
 import type * as lark from '@larksuiteoapi/node-sdk';
 import type { Logger } from '../utils/logger.js';
 import type { BotRegistry } from './bot-registry.js';
@@ -27,6 +28,7 @@ import {
   handleSyncRoutes,
   handleRtcRoutes,
   handleSessionRoutes,
+  handleWechatRoutes,
 } from './routes/index.js';
 import type { RouteContext } from './routes/index.js';
 
@@ -84,6 +86,7 @@ export function startApiServer(options: ApiServerOptions): http.Server {
 
   // Route handlers in priority order
   const routeHandlers = [
+    handleWechatRoutes,
     handleVoiceRoutes,
     handleFileRoutes,
     handleTeamRoutes,
@@ -122,6 +125,23 @@ export function startApiServer(options: ApiServerOptions): http.Server {
           scheduledTasks: scheduler.taskCount(),
           recurringTasks: scheduler.recurringTaskCount(),
         });
+        return;
+      }
+
+      // GET /api/boot-log — return last 50 lines from the service boot log file (no auth needed for local polling)
+      if (method === 'GET' && (url === '/api/boot-log' || url.startsWith('/api/boot-log?'))) {
+        const logPath = process.env.SERVICE_LOG_FILE || '';
+        if (logPath && fs.existsSync(logPath)) {
+          try {
+            const content = fs.readFileSync(logPath, 'utf-8');
+            const lines = content.split(/\r?\n/).filter(Boolean);
+            jsonResponse(res, 200, { lines: lines.slice(-80) });
+          } catch {
+            jsonResponse(res, 200, { lines: [] });
+          }
+        } else {
+          jsonResponse(res, 200, { lines: [] });
+        }
         return;
       }
 
