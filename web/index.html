@@ -32,5 +32,55 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+
+    <!-- 自动从URL读取token并设置到localStorage -->
+    <script>
+      // 页面加载时自动处理token
+      document.addEventListener('DOMContentLoaded', function() {
+        try {
+          // 从URL参数获取token
+          const urlParams = new URLSearchParams(window.location.search);
+          const tokenFromURL = urlParams.get('token');
+
+          if (tokenFromURL) {
+            // 解码并保存到localStorage
+            const decodedToken = decodeURIComponent(tokenFromURL);
+            localStorage.setItem('apiToken', decodedToken);
+            console.log('✅ Token automatically set from URL:', decodedToken.substring(0, 10) + '...');
+
+            // 可选：移除URL中的token参数（避免泄露）
+            if (window.history.replaceState) {
+              const newUrl = window.location.pathname + window.location.hash;
+              window.history.replaceState({}, document.title, newUrl);
+            }
+          }
+
+          // 检查是否已有token
+          const existingToken = localStorage.getItem('apiToken');
+          if (!existingToken) {
+            console.log('ℹ️ No API token found. WebSocket connections may fail.');
+            console.log('💡 To set token manually, run in console:');
+            console.log('   localStorage.setItem("apiToken", "YOUR_TOKEN_HERE")');
+          } else {
+            console.log('✅ API token is set:', existingToken.substring(0, 10) + '...');
+          }
+        } catch (error) {
+          console.error('❌ Error processing token:', error);
+        }
+      });
+
+      // 监听来自其他页面的消息（用于设置token）
+      window.addEventListener('message', function(event) {
+        if (event.data && event.data.type === 'setToken' && event.data.token) {
+          try {
+            localStorage.setItem('apiToken', event.data.token);
+            console.log('✅ Token set from parent window:', event.data.token.substring(0, 10) + '...');
+          } catch (error) {
+            console.error('❌ Error setting token from message:', error);
+          }
+        }
+      });
+    </script>
   </body>
 </html>
+

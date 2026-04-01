@@ -80,7 +80,7 @@ export function useCallMode({ activeBotName, activeSessionId, token, onEnsureSes
   const startCallRecording = useCallback(async () => {
     if (!callActiveRef.current) return;
     setCallPhase('recording');
-    setCallStatusText('Listening...');
+    setCallStatusText('正在聆听...');
     stopVAD();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -131,7 +131,7 @@ export function useCallMode({ activeBotName, activeSessionId, token, onEnsureSes
         if (rms > SPEECH_THRESHOLD) {
           if (!hasSpokenRef.current) {
             hasSpokenRef.current = true;
-            setCallStatusText('Speaking...');
+            setCallStatusText('正在说话...');
           }
           if (vadTimerRef.current) { clearTimeout(vadTimerRef.current); vadTimerRef.current = null; }
         } else if (hasSpokenRef.current && !vadTimerRef.current) {
@@ -151,7 +151,7 @@ export function useCallMode({ activeBotName, activeSessionId, token, onEnsureSes
       };
       vadRafRef.current = requestAnimationFrame(checkAudio);
     } catch {
-      setCallStatusText('Microphone access denied');
+      setCallStatusText('麦克风权限被拒绝');
     }
   }, [stopVAD]);
 
@@ -172,16 +172,16 @@ export function useCallMode({ activeBotName, activeSessionId, token, onEnsureSes
     async (blob: Blob) => {
       if (!callActiveRef.current) return;
       setCallPhase('processing');
-      setCallStatusText('Thinking...');
+      setCallStatusText('思考中...');
 
       const sessionId = activeSessionId || onEnsureSession();
       const userMsgId = generateId();
       const assistantMsgId = generateId();
 
-      addMessage(sessionId, { id: userMsgId, type: 'user', text: 'Voice message...', timestamp: Date.now() });
+      addMessage(sessionId, { id: userMsgId, type: 'user', text: '语音消息...', timestamp: Date.now() });
       addMessage(sessionId, {
         id: assistantMsgId, type: 'assistant', text: '',
-        state: { status: 'thinking', userPrompt: 'Voice message', responseText: '', toolCalls: [] },
+        state: { status: 'thinking', userPrompt: '语音消息', responseText: '', toolCalls: [] },
         timestamp: Date.now(),
       });
       autoScrollRef.current = true;
@@ -202,7 +202,7 @@ export function useCallMode({ activeBotName, activeSessionId, token, onEnsureSes
 
         if (!res.ok) {
           const errText = await res.text();
-          updateMessageText(sessionId, userMsgId, 'Voice (failed)');
+          updateMessageText(sessionId, userMsgId, '语音 (发送失败)');
           updateMessageState(sessionId, assistantMsgId, {
             status: 'error', userPrompt: '', responseText: '', toolCalls: [], errorMessage: errText,
           });
@@ -216,7 +216,7 @@ export function useCallMode({ activeBotName, activeSessionId, token, onEnsureSes
           const audioBlob = await res.blob();
           const th = res.headers.get('x-transcript');
           const rh = res.headers.get('x-response-text');
-          const transcript = th ? decodeBase64Utf8(th) : 'Voice message';
+          const transcript = th ? decodeBase64Utf8(th) : '语音消息';
           const responseText = rh ? decodeBase64Utf8(rh) : '';
 
           updateMessageText(sessionId, userMsgId, transcript);
@@ -225,7 +225,7 @@ export function useCallMode({ activeBotName, activeSessionId, token, onEnsureSes
           });
 
           setCallPhase('playing');
-          setCallStatusText('Speaking...');
+          setCallStatusText('正在说话...');
           const arrayBuf = await audioBlob.arrayBuffer();
           const pCtx = playbackCtxRef.current;
           if (pCtx && pCtx.state !== 'closed') {
@@ -253,14 +253,14 @@ export function useCallMode({ activeBotName, activeSessionId, token, onEnsureSes
           }
         } else {
           const data = await res.json();
-          updateMessageText(sessionId, userMsgId, data.transcript || 'Voice message');
+          updateMessageText(sessionId, userMsgId, data.transcript || '语音消息');
           updateMessageState(sessionId, assistantMsgId, {
             status: 'complete', userPrompt: data.transcript || '', responseText: data.responseText || '', toolCalls: [],
           });
           if (callActiveRef.current) startCallRecording();
         }
       } catch (err) {
-        updateMessageText(sessionId, userMsgId, 'Voice (error)');
+        updateMessageText(sessionId, userMsgId, '语音 (发送错误)');
         updateMessageState(sessionId, assistantMsgId, {
           status: 'error', userPrompt: '', responseText: '', toolCalls: [],
           errorMessage: `${err}`,
@@ -359,7 +359,7 @@ export function CallOverlayUI({ activeBotName, callElapsed, callPhase, callStatu
     <div className={styles.callOverlay}>
       <div className={styles.callContent}>
         <div className={styles.callHeader}>
-          <div className={styles.callBotName}>{activeBotName || 'Claude'}</div>
+          <div className={styles.callBotName}>{activeBotName || 'MetaBot'}</div>
           <div className={styles.callTimer}>{callElapsed}</div>
         </div>
 
@@ -377,7 +377,7 @@ export function CallOverlayUI({ activeBotName, callElapsed, callPhase, callStatu
 
         <div className={styles.callStatus}>{callStatusText}</div>
 
-        <button className={styles.callHangup} onClick={onHangup} title="End call">
+        <button className={styles.callHangup} onClick={onHangup} title="结束通话">
           <IconPhoneOff />
         </button>
       </div>

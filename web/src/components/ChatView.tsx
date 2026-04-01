@@ -263,7 +263,7 @@ export function ChatView() {
       if (hasFiles) {
         addMessage(sessionId, {
           id: generateId(), type: 'system',
-          text: 'File upload failed. Please try again.',
+          text: '文件上传失败，请重试。',
           timestamp: Date.now(),
         });
       }

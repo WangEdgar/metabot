@@ -55,8 +55,8 @@ export function InputBar({ connected, isRunning, onSend, onStop, onStartCall, ca
   const streamRef = useRef<MediaStream | null>(null);
   const touchStartYRef = useRef(0);
   const cancelledRef = useRef(false);
-  const durationTimerRef = useRef<ReturnType<typeof setInterval>>();
-  const partialTimerRef = useRef<ReturnType<typeof setInterval>>();
+  const durationTimerRef = useRef<any>(null);
+  const partialTimerRef = useRef<any>(null);
   const partialBusyRef = useRef(false);
   const recordingRef = useRef(false); // guard against double-start
 
@@ -468,7 +468,7 @@ export function InputBar({ connected, isRunning, onSend, onStop, onStartCall, ca
       {isDragging && (
         <div className={styles.dropOverlay}>
           <IconPaperclip />
-          <span>Drop files here</span>
+          <span>拖拽文件到此处</span>
         </div>
       )}
       {/* File preview bar */}
@@ -553,7 +553,7 @@ export function InputBar({ connected, isRunning, onSend, onStop, onStartCall, ca
           className={styles.attachBtn}
           onClick={() => fileInputRef.current?.click()}
           disabled={!connected}
-          title="Upload files"
+          title="上传文件"
         >
           <IconPaperclip />
         </button>
@@ -580,7 +580,7 @@ export function InputBar({ connected, isRunning, onSend, onStop, onStartCall, ca
           <textarea
             ref={textareaRef}
             className={styles.textarea}
-            placeholder={connected ? 'Ask anything...' : 'Connecting...'}
+            placeholder={connected ? '问点什么...' : '连接中...'}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -595,7 +595,7 @@ export function InputBar({ connected, isRunning, onSend, onStop, onStartCall, ca
           className={styles.sttBtn}
           onClick={() => { setVoiceMode(!voiceMode); setVoiceState('idle'); setTranscript(''); setPartialText(''); }}
           disabled={!connected || voiceState === 'recording' || voiceState === 'recognizing'}
-          title={voiceMode ? 'Switch to keyboard' : 'Switch to voice input'}
+          title={voiceMode ? '切换为键盘输入' : '切换为语音输入'}
         >
           {voiceMode ? <IconKeyboard /> : <IconMicSmall />}
         </button>
@@ -604,7 +604,7 @@ export function InputBar({ connected, isRunning, onSend, onStop, onStartCall, ca
           className={styles.callBtn}
           onClick={onStartCall}
           disabled={!connected || callActive}
-          title="Start voice call"
+          title="发起语音通话"
         >
           <IconPhone />
         </button>
@@ -613,7 +613,7 @@ export function InputBar({ connected, isRunning, onSend, onStop, onStartCall, ca
             className={`${styles.sendBtn} ${styles.stopBtn}`}
             onClick={onStop}
             disabled={!connected}
-            title="Stop (Esc)"
+            title="停止 (Esc)"
           >
             <IconStop />
           </button>
@@ -622,7 +622,7 @@ export function InputBar({ connected, isRunning, onSend, onStop, onStartCall, ca
             className={styles.sendBtn}
             onClick={handleSend}
             disabled={(!input.trim() && pendingFiles.length === 0) || !connected}
-            title="Send (Enter)"
+            title="发送 (Enter)"
           >
             <IconSend />
           </button>
@@ -630,8 +630,8 @@ export function InputBar({ connected, isRunning, onSend, onStop, onStartCall, ca
       </div>
 
       <div className={styles.inputHint}>
-        <span>{voiceMode ? 'Hold the button to record' : 'Enter to send, Shift+Enter for newline'}</span>
-        <span>{connected ? '' : 'Reconnecting...'}</span>
+        <span>{voiceMode ? '按住按钮录音' : 'Enter 发送, Shift+Enter 换行'}</span>
+        <span>{connected ? '' : '正在重连...'}</span>
       </div>
     </div>
   );

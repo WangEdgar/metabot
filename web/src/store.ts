@@ -172,6 +172,12 @@ export interface AppStore {
   sidebarOpen: boolean;
   toggleSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
+
+  // Streaming ASR
+  asrState: 'idle' | 'connecting' | 'active' | 'error';
+  asrPartialText: string;
+  setAsrState: (state: 'idle' | 'connecting' | 'active' | 'error') => void;
+  setAsrPartialText: (text: string) => void;
 }
 
 export const useStore = create<AppStore>((set, get) => ({

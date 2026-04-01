@@ -145,24 +145,24 @@ function GradientAvatar({ name, size = 44 }: { name: string; size?: number }) {
 function relTime(ts: number): string {
   const d = Date.now() - ts;
   const m = Math.floor(d / 60_000);
-  if (m < 1) return 'now';
-  if (m < 60) return `${m}m`;
+  if (m < 1) return '刚刚';
+  if (m < 60) return `${m} 分钟前`;
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h`;
+  if (h < 24) return `${h} 小时前`;
   const days = Math.floor(h / 24);
-  if (days < 7) return `${days}d`;
-  return new Date(ts).toLocaleDateString();
+  if (days < 7) return `${days} 天前`;
+  return new Date(ts).toLocaleDateString('zh-CN');
 }
 
 function sessionPreview(session: ChatSession): { text: string; status?: string } {
-  if (session.messages.length === 0) return { text: 'Start a conversation' };
+  if (session.messages.length === 0) return { text: '开始新对话' };
   const last = session.messages[session.messages.length - 1];
   if (last.type === 'user') return { text: (last.text || '').slice(0, 60) };
   if (last.state) {
     if (last.state.status === 'thinking') return { text: '', status: 'thinking' };
     if (last.state.status === 'running') return { text: '', status: 'running' };
-    if (last.state.status === 'error') return { text: last.state.errorMessage?.slice(0, 50) || 'Error', status: 'error' };
-    return { text: (last.text || 'Done').slice(0, 60) };
+    if (last.state.status === 'error') return { text: last.state.errorMessage?.slice(0, 50) || '错误', status: 'error' };
+    return { text: (last.text || '完成').slice(0, 60) };
   }
   return { text: (last.text || '').slice(0, 60) };
 }
@@ -222,20 +222,20 @@ function BotCard({
             {preview?.status === 'thinking' && (
               <span className={s.previewThinking}>
                 <span className={s.dot} /><span className={s.dot} /><span className={s.dot} />
-                Thinking...
+                思考中...
               </span>
             )}
             {preview?.status === 'running' && (
               <span className={s.previewRunning}>
                 <span className={s.miniSpinner} />
-                Running...
+                运行中...
               </span>
             )}
             {preview?.status === 'error' && (
               <span className={s.previewError}>{preview.text}</span>
             )}
             {!preview?.status && (
-              <span>{preview?.text || bot.description || 'Ready'}</span>
+              <span>{preview?.text || bot.description || '准备就绪'}</span>
             )}
           </div>
         </div>
@@ -243,7 +243,7 @@ function BotCard({
         <button
           className={s.addBtn}
           onClick={(e) => { e.stopPropagation(); onNewSession(bot.name); }}
-          title="New chat"
+          title="新建对话"
         >
           <IconPlus />
         </button>
@@ -255,7 +255,7 @@ function BotCard({
           className={s.expandToggle}
           onClick={() => setExpanded(!expanded)}
         >
-          <span className={s.expandLabel}>{sorted.length} chats</span>
+          <span className={s.expandLabel}>{sorted.length} 个对话</span>
           <svg
             width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="2" strokeLinecap="round" style={{ transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform 200ms' }}
@@ -281,7 +281,7 @@ function BotCard({
               <button
                 className={s.sessionDel}
                 onClick={(e) => { e.stopPropagation(); onDeleteSession(session.id); }}
-                title="Close"
+                title="关闭"
               >
                 <IconX size={10} />
               </button>
@@ -333,7 +333,7 @@ function GroupCard({
         <div className={s.botInfo}>
           <div className={s.botNameRow}>
             <span className={s.botName}>{group.name}</span>
-            <span className={s.platformBadge}>Group</span>
+            <span className={s.platformBadge}>群组</span>
           </div>
           <div className={s.botPreview}>
             <span>{group.members.join(', ')}</span>
@@ -342,7 +342,7 @@ function GroupCard({
         <button
           className={s.addBtn}
           onClick={(e) => { e.stopPropagation(); onDelete(group.id); }}
-          title="Delete group"
+          title="删除群组"
           style={{ opacity: 1 }}
         >
           <IconX size={12} />
@@ -479,7 +479,7 @@ export function Layout({ children }: LayoutProps) {
     <>
       {bots.length === 0 ? (
         <div className={s.emptyAgents}>
-          {connected ? 'No agents configured' : 'Connecting...'}
+          {connected ? '暂无可用助手' : '连接中...'}
         </div>
       ) : (
         bots.map((bot) => (
@@ -501,7 +501,7 @@ export function Layout({ children }: LayoutProps) {
       {groups.length > 0 && (
         <>
           <div className={s.agentsHeader} style={{ padding: '14px 10px 6px' }}>
-            <span className={s.agentsLabel}>Groups</span>
+            <span className={s.agentsLabel}>群组会话</span>
           </div>
           {groups.map((group) => (
             <GroupCard
@@ -522,7 +522,7 @@ export function Layout({ children }: LayoutProps) {
       {bots.length >= 2 && (
         <button className={s.expandToggle} style={{ padding: '10px 14px' }} onClick={() => setShowGroupDialog(true)}>
           <IconPlus />
-          <span>New Group</span>
+          <span>新建群组</span>
         </button>
       )}
     </>
@@ -559,13 +559,13 @@ export function Layout({ children }: LayoutProps) {
             <div className={s.mobileListBrand}>
               <div className={s.logoMark}>M</div>
               <span className={s.mobileListTitle}>
-                {activeView === 'chat' ? 'Chats' : activeView === 'memory' ? 'Memory' : activeView === 'team' ? 'Team' : 'Settings'}
+                {activeView === 'chat' ? '对话' : activeView === 'memory' ? '记忆库' : activeView === 'team' ? '团队' : '设置'}
               </span>
             </div>
             {activeView === 'chat' && (
               <div className={s.connIndicator}>
                 <span className={`${s.connDot} ${connected ? s.connOn : s.connOff}`} />
-                <span className={s.connText}>{connected ? 'Live' : 'Offline'}</span>
+                <span className={s.connText}>{connected ? '在线' : '离线'}</span>
               </div>
             )}
           </div>
@@ -589,28 +589,28 @@ export function Layout({ children }: LayoutProps) {
               onClick={() => handleNav('chat', '/')}
             >
               <IconChat />
-              <span>Chats</span>
+              <span>对话</span>
             </button>
             <button
               className={`${s.mobileTab} ${activeView === 'team' ? s.mobileTabActive : ''}`}
               onClick={() => handleNav('team', '/team')}
             >
               <IconTeam />
-              <span>Team</span>
+              <span>团队</span>
             </button>
             <button
               className={`${s.mobileTab} ${activeView === 'memory' ? s.mobileTabActive : ''}`}
               onClick={() => handleNav('memory', '/memory')}
             >
               <IconMemory />
-              <span>Memory</span>
+              <span>记忆库</span>
             </button>
             <button
               className={`${s.mobileTab} ${activeView === 'settings' ? s.mobileTabActive : ''}`}
               onClick={() => handleNav('settings', '/settings')}
             >
               <IconSettings />
-              <span>Settings</span>
+              <span>设置</span>
             </button>
           </nav>
         )}
@@ -651,10 +651,10 @@ export function Layout({ children }: LayoutProps) {
 
         {/* Agents header */}
         <div className={s.agentsHeader}>
-          <span className={s.agentsLabel}>Agents</span>
+          <span className={s.agentsLabel}>智能助手</span>
           <div className={s.connIndicator}>
             <span className={`${s.connDot} ${connected ? s.connOn : s.connOff}`} />
-            <span className={s.connText}>{connected ? 'Live' : 'Offline'}</span>
+            <span className={s.connText}>{connected ? '在线' : '离线'}</span>
           </div>
         </div>
 
@@ -668,21 +668,21 @@ export function Layout({ children }: LayoutProps) {
             onClick={() => handleNav('team', '/team')}
           >
             <IconTeam />
-            <span>Team</span>
+            <span>团队</span>
           </button>
           <button
             className={`${s.navBtn} ${activeView === 'memory' ? s.navActive : ''}`}
             onClick={() => handleNav('memory', '/memory')}
           >
             <IconMemory />
-            <span>Memory</span>
+            <span>记忆库</span>
           </button>
           <button
             className={`${s.navBtn} ${activeView === 'settings' ? s.navActive : ''}`}
             onClick={() => handleNav('settings', '/settings')}
           >
             <IconSettings />
-            <span>Settings</span>
+            <span>设置</span>
           </button>
         </nav>
       </aside>

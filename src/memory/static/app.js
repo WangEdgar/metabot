@@ -89,7 +89,7 @@ function renderFolderTree(node, depth = 0) {
     const badge = document.createElement('span');
     badge.className = 'visibility-badge';
     badge.textContent = '🔒';
-    badge.title = 'Private folder';
+    badge.title = '私密文件夹';
     name.appendChild(badge);
   }
 
@@ -179,8 +179,8 @@ function renderDocList(docs) {
     list.innerHTML = `
       <div class="empty-state">
         <div class="empty-state-icon">📝</div>
-        <div>No documents yet.</div>
-        <div style="margin-top: 4px; font-size: 13px;">Click <strong>New</strong> to create one.</div>
+        <div>暂无文档。</div>
+        <div style="margin-top: 4px; font-size: 13px;">点击 <strong>新建文档</strong> 立即创建。</div>
       </div>`;
     return;
   }
@@ -191,7 +191,7 @@ function renderDocList(docs) {
         <div class="doc-card-title">${escapeHtml(doc.title)}</div>
         <div class="doc-card-meta">
           ${(doc.tags || []).map(t => `<span class="tag">${escapeHtml(t)}</span>`).join(' ')}
-          ${doc.created_by ? `<span>by ${escapeHtml(doc.created_by)}</span>` : ''}
+          ${doc.created_by ? `<span>作者：${escapeHtml(doc.created_by)}</span>` : ''}
           <span>${formatDate(doc.updated_at)}</span>
         </div>
       </div>
@@ -206,7 +206,7 @@ function renderDoc(doc) {
   document.getElementById('docTags').innerHTML = (doc.tags || []).map(t =>
     `<span class="tag">${escapeHtml(t)}</span>`
   ).join(' ');
-  document.getElementById('docAuthor').textContent = doc.created_by ? `by ${doc.created_by}` : '';
+  document.getElementById('docAuthor').textContent = doc.created_by ? `作者：${doc.created_by}` : '';
   document.getElementById('docUpdated').textContent = formatDate(doc.updated_at);
 
   // Configure marked for markdown rendering
@@ -231,14 +231,14 @@ function renderDoc(doc) {
 
 function renderSearchResults(results, query) {
   const titleEl = document.getElementById('searchTitle');
-  titleEl.textContent = `Search: "${query}"`;
+  titleEl.textContent = `搜索: "${query}"`;
 
   const list = document.getElementById('searchResults');
   if (!results || results.length === 0) {
     list.innerHTML = `
       <div class="empty-state">
         <div class="empty-state-icon">🔍</div>
-        <div>No results found for "${escapeHtml(query)}"</div>
+        <div>没有找到关于 "${escapeHtml(query)}" 的结果。</div>
       </div>`;
     return;
   }
@@ -277,7 +277,7 @@ async function showFolder(folderId) {
   renderBreadcrumb(folderId);
 
   const folder = findFolder(folderTree, folderId);
-  document.getElementById('viewTitle').textContent = folder ? folder.name : 'Documents';
+  document.getElementById('viewTitle').textContent = folder ? folder.name : '文档列表';
 
   try {
     const docs = await api(`/api/documents?folder_id=${folderId}&limit=100`);
@@ -302,14 +302,14 @@ async function showDocument(docId) {
 function showEdit(docId) {
   editingDocId = docId;
   if (docId) {
-    document.getElementById('editViewTitle').textContent = 'Edit Document';
+    document.getElementById('editViewTitle').textContent = '编辑文档';
     api(`/api/documents/${docId}`).then(doc => {
       document.getElementById('editTitle').value = doc.title;
       document.getElementById('editTags').value = (doc.tags || []).join(', ');
       document.getElementById('editContent').value = doc.content || '';
     });
   } else {
-    document.getElementById('editViewTitle').textContent = 'New Document';
+    document.getElementById('editViewTitle').textContent = '新建文档';
     document.getElementById('editTitle').value = '';
     document.getElementById('editTags').value = '';
     document.getElementById('editContent').value = '';
@@ -362,7 +362,7 @@ async function refreshFolderTree() {
       folderTree = raw;
     }
   } catch (err) {
-    folderTree = { id: 'root', name: 'Root', path: '/', children: [], document_count: 0 };
+    folderTree = { id: 'root', name: '根目录', path: '/', children: [], document_count: 0 };
   }
   refreshFolderTreeUI();
 }
@@ -433,14 +433,14 @@ function formatDate(dateStr) {
   const now = new Date();
   const diffMs = now - d;
   const diffMins = Math.floor(diffMs / 60000);
-  if (diffMins < 1) return 'just now';
-  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffMins < 1) return '刚刚';
+  if (diffMins < 60) return `${diffMins} 分钟前`;
   const diffHours = Math.floor(diffMins / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffHours < 24) return `${diffHours} 小时前`;
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 7) return `${diffDays}d ago`;
-  if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`;
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined });
+  if (diffDays < 7) return `${diffDays} 天前`;
+  if (diffDays < 30) return `${Math.floor(diffDays / 7)} 周前`;
+  return d.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined });
 }
 
 // ── Event handlers ──
@@ -482,7 +482,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Delete document
   document.getElementById('deleteDocBtn').onclick = async () => {
     if (!currentDocId) return;
-    if (!confirm('Delete this document? This action cannot be undone.')) return;
+    if (!confirm('确定要删除此文档吗？此操作无法撤销。')) return;
     await api(`/api/documents/${currentDocId}`, { method: 'DELETE' });
     navigateTo(`#/folder/${currentFolderId}`);
   };
@@ -521,7 +521,7 @@ document.addEventListener('DOMContentLoaded', () => {
         navigateTo(`#/doc/${doc.id}`);
       }
     } catch (err) {
-      alert('Failed to save: ' + err.message);
+      alert('保存失败: ' + err.message);
     }
   };
 
@@ -557,7 +557,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('folderModal').classList.add('hidden');
       await refreshFolderTree();
     } catch (err) {
-      alert('Failed to create folder: ' + err.message);
+      alert('创建文件夹失败: ' + err.message);
     }
   };
 
@@ -576,7 +576,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateAuthLabel() {
     const token = localStorage.getItem('memory_token');
     const label = document.getElementById('authStatusLabel');
-    label.textContent = token ? 'Token set' : 'No token';
+    label.textContent = token ? '已登录' : '未登录';
   }
 
   document.getElementById('authSettingsBtn').onclick = () => {

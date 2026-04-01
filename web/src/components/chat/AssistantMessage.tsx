@@ -25,8 +25,8 @@ function ToolCallsSection({ toolCalls }: { toolCalls: ToolCall[] }) {
         <span className={styles.toolCallIcon}><IconTool /></span>
         <span>
           {running > 0
-            ? `Running ${toolCalls[toolCalls.length - 1]?.name}...`
-            : `${done} tool${done !== 1 ? 's' : ''} used`}
+            ? `正在运行 ${toolCalls[toolCalls.length - 1]?.name}...`
+            : `已使用 ${done} 个工具`}
         </span>
         <span className={`${styles.toolCallsChevron} ${expanded ? styles.toolCallsChevronOpen : ''}`}>
           <IconChevronDown />
@@ -72,7 +72,7 @@ function StatusIndicator({ status }: { status: CardState['status'] }) {
     return (
       <div className={styles.statusBar}>
         <span className={`${styles.statusIcon} ${styles.statusError}`}><IconXCircle /></span>
-        <span className={`${styles.statusLabel} ${styles.statusError}`}>ERROR</span>
+        <span className={`${styles.statusLabel} ${styles.statusError}`}>错误</span>
       </div>
     );
   }

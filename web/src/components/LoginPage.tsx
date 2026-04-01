@@ -12,7 +12,7 @@ export function LoginPage() {
     e.preventDefault();
     const t = tokenInput.trim();
     if (!t) {
-      setError('Please enter an API token.');
+      setError('请输入 API Token。');
       return;
     }
     setError('');
@@ -26,7 +26,7 @@ export function LoginPage() {
       if (res.ok) {
         login(t);
       } else if (res.status === 401 || res.status === 403) {
-        setError('Invalid token. Please check and try again.');
+        setError('无效的 Token，请检查后重试。');
       } else {
         // Server might not have /api/status — just accept the token
         login(t);
@@ -48,15 +48,15 @@ export function LoginPage() {
         </div>
 
         <p className={styles.subtitle}>
-          Connect to your Claude Code agent.
+          连接至 MetaBot 控制台
           <br />
-          Enter your API token to get started.
+          请输入您的 API Token 验证身份。
         </p>
 
         <form className={styles.form} onSubmit={handleSubmit}>
           <div className={styles.inputGroup}>
             <label className={styles.inputLabel} htmlFor="token-input">
-              API Token
+              API 访问令牌
             </label>
             <input
               id="token-input"
@@ -78,12 +78,12 @@ export function LoginPage() {
             className={styles.submitBtn}
             disabled={loading || !tokenInput.trim()}
           >
-            {loading ? 'Connecting...' : 'Connect'}
+            {loading ? '连接中...' : '连接'}
           </button>
         </form>
 
         <div className={styles.footer}>
-          Powered by{' '}
+          底层架构：{' '}
           <a
             href="https://github.com/anthropics/claude-code"
             target="_blank"

@@ -20,21 +20,21 @@ export function SettingsView() {
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <h1 className={styles.title}>Settings</h1>
+        <h1 className={styles.title}>设置</h1>
         <p className={styles.subtitle}>
-          Manage your MetaBot configuration and preferences.
+          管理 MetaBot 配置与界面首选项。
         </p>
       </div>
 
       {/* Appearance */}
       <div className={styles.section}>
-        <h2 className={styles.sectionTitle}>Appearance</h2>
+        <h2 className={styles.sectionTitle}>外观</h2>
         <div className={styles.card}>
           <div className={styles.cardItem}>
             <div className={styles.cardItemLeft}>
-              <span className={styles.cardItemLabel}>Dark Mode</span>
+              <span className={styles.cardItemLabel}>深色模式</span>
               <span className={styles.cardItemDesc}>
-                Toggle between dark and light themes
+                切换深色或浅色主题
               </span>
             </div>
             <button
@@ -48,9 +48,9 @@ export function SettingsView() {
 
           <div className={styles.cardItem}>
             <div className={styles.cardItemLeft}>
-              <span className={styles.cardItemLabel}>Font Size</span>
+              <span className={styles.cardItemLabel}>字体大小</span>
               <span className={styles.cardItemDesc}>
-                Adjust text size for readability
+                调整消息字体大小以便阅读
               </span>
             </div>
             <div className={styles.fontSizeGroup}>
@@ -72,13 +72,13 @@ export function SettingsView() {
 
       {/* Connection */}
       <div className={styles.section}>
-        <h2 className={styles.sectionTitle}>Connection</h2>
+        <h2 className={styles.sectionTitle}>连接状态</h2>
         <div className={styles.card}>
           <div className={styles.cardItem}>
             <div className={styles.cardItemLeft}>
-              <span className={styles.cardItemLabel}>Status</span>
+              <span className={styles.cardItemLabel}>网络状态</span>
               <span className={styles.cardItemDesc}>
-                WebSocket connection to MetaBot server
+                与 MetaBot 服务器的 WebSocket 连接
               </span>
             </div>
             <span
@@ -91,20 +91,20 @@ export function SettingsView() {
                   connected ? styles.connDotOn : styles.connDotOff
                 }`}
               />
-              {connected ? 'Connected' : 'Disconnected'}
+              {connected ? '已连接' : '已断开'}
             </span>
           </div>
 
           <div className={styles.cardItem}>
             <div className={styles.cardItemLeft}>
-              <span className={styles.cardItemLabel}>API Token</span>
+              <span className={styles.cardItemLabel}>API 访问令牌</span>
               <span className={styles.cardItemDesc}>{maskedToken}</span>
             </div>
             <button
               className={`${styles.btn} ${styles.btnOutline}`}
               onClick={logout}
             >
-              Disconnect
+              断开连接
             </button>
           </div>
         </div>
@@ -113,17 +113,17 @@ export function SettingsView() {
       {/* Bots */}
       <div className={styles.section}>
         <h2 className={styles.sectionTitle}>
-          Bots ({bots.length})
+          智能助手 ({bots.length})
         </h2>
         <div className={styles.card}>
           {bots.length === 0 ? (
             <div className={styles.cardItem}>
               <div className={styles.cardItemLeft}>
-                <span className={styles.cardItemLabel}>No bots available</span>
+                <span className={styles.cardItemLabel}>暂无可用助手</span>
                 <span className={styles.cardItemDesc}>
                   {connected
-                    ? 'No bots are configured on the server'
-                    : 'Connect to see available bots'}
+                    ? '服务器未配置任何助手'
+                    : '请连接服务器以查看更多'}
                 </span>
               </div>
             </div>
@@ -159,14 +159,13 @@ export function SettingsView() {
 
       {/* Data */}
       <div className={styles.section}>
-        <h2 className={styles.sectionTitle}>Data</h2>
+        <h2 className={styles.sectionTitle}>本地数据</h2>
         <div className={styles.card}>
           <div className={styles.cardItem}>
             <div className={styles.cardItemLeft}>
-              <span className={styles.cardItemLabel}>Chat History</span>
+              <span className={styles.cardItemLabel}>聊天历史记录</span>
               <span className={styles.cardItemDesc}>
-                {sessions.size} conversation{sessions.size !== 1 ? 's' : ''}{' '}
-                stored locally
+                本地已存储 {sessions.size} 个对话
               </span>
             </div>
             <button
@@ -174,14 +173,14 @@ export function SettingsView() {
               onClick={() => {
                 if (
                   window.confirm(
-                    'Clear all conversations? This cannot be undone.',
+                    '确定要清除所有对话记录吗？此操作无法撤回。',
                   )
                 ) {
                   clearSessions();
                 }
               }}
             >
-              Clear All
+              全部清除
             </button>
           </div>
         </div>
@@ -189,7 +188,7 @@ export function SettingsView() {
 
       {/* Version */}
       <div className={styles.version}>
-        MetaBot Web &middot; Built with{' '}
+        MetaBot Web &middot; 底层技术：{' '}
         <a
           href="https://github.com/anthropics/claude-code"
           target="_blank"

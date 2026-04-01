@@ -230,7 +230,7 @@ export function useRtcCallMode({ activeBotName, activeSessionId, token, messages
     callActiveRef.current = true;
     setCallActive(true);
     setCallPhase('connecting');
-    setCallStatusText('Joining call...');
+    setCallStatusText('正在加入通话...');
     setErrorMessage('');
     setIsMuted(false);
     setSubtitleText('');
@@ -275,22 +275,22 @@ export function useRtcCallMode({ activeBotName, activeSessionId, token, messages
           isAutoPublish: true,
           isAutoSubscribeAudio: true,
           isAutoSubscribeVideo: false,
-          roomProfileType: VERTC.RoomProfileType?.chat ?? 0,
+          roomProfileType: (VERTC as any).RoomProfileType?.chat ?? 0,
         },
       );
       await engine.startAudioCapture();
       // Explicitly publish audio as belt-and-suspenders (official demo does this)
-      await engine.publishStream(VERTC.MediaType?.AUDIO ?? 1);
+      await engine.publishStream((VERTC as any).MediaType?.AUDIO ?? 1);
 
       setCallPhase('connected');
       setCallStartTime(Date.now());
       setCallElapsed('0:00');
-      setCallStatusText('Connected');
+      setCallStatusText('已连接');
     } catch (err: any) {
       console.error('RTC join failed:', err);
       setCallPhase('error');
-      setErrorMessage(err.message || 'Failed to join call');
-      setCallStatusText('Error');
+      setErrorMessage(err.message || '加入通话失败');
+      setCallStatusText('错误');
       await doCleanup();
     }
   }, [token]);
@@ -300,7 +300,7 @@ export function useRtcCallMode({ activeBotName, activeSessionId, token, messages
     callActiveRef.current = true;
     setCallActive(true);
     setCallPhase('connecting');
-    setCallStatusText('Connecting...');
+    setCallStatusText('连接中...');
     setErrorMessage('');
     setIsMuted(false);
     setSubtitleText('');
@@ -364,22 +364,24 @@ export function useRtcCallMode({ activeBotName, activeSessionId, token, messages
           isAutoPublish: true,
           isAutoSubscribeAudio: true,
           isAutoSubscribeVideo: false,
-          roomProfileType: VERTC.RoomProfileType?.chat ?? 0,
+          // @ts-ignore
+          roomProfileType: (VERTC as any).RoomProfileType?.chat ?? 0,
         },
       );
       await engine.startAudioCapture();
       // Explicitly publish audio as belt-and-suspenders (official demo does this)
-      await engine.publishStream(VERTC.MediaType?.AUDIO ?? 1);
+      // @ts-ignore
+      await engine.publishStream((VERTC as any).MediaType?.AUDIO ?? 1);
 
       setCallPhase('connected');
       setCallStartTime(Date.now());
       setCallElapsed('0:00');
-      setCallStatusText('Connected');
+      setCallStatusText('已连接');
     } catch (err: any) {
       console.error('RTC call failed:', err);
       setCallPhase('error');
-      setErrorMessage(err.message || 'Failed to start call');
-      setCallStatusText('Error');
+      setErrorMessage(err.message || '发起通话失败');
+      setCallStatusText('错误');
       await doCleanup();
     }
   }, [activeBotName, activeSessionId, token]);
@@ -422,11 +424,11 @@ export function useRtcCallMode({ activeBotName, activeSessionId, token, messages
       if (isMuted) {
         await engine.startAudioCapture();
         setIsMuted(false);
-        setCallStatusText('Unmuted');
+        setCallStatusText('麦克风已开启');
       } else {
         await engine.stopAudioCapture();
         setIsMuted(true);
-        setCallStatusText('Muted');
+        setCallStatusText('麦克风已静音');
       }
     } catch (err) {
       console.error('Toggle mute failed:', err);
@@ -464,7 +466,7 @@ export function RtcCallOverlayUI({
         <div className={styles.callHeader}>
           <div className={styles.callBotName}>{activeBotName || 'Doubao AI'}</div>
           <div className={styles.callTimer}>
-            {callPhase === 'connecting' ? 'Connecting...' : callElapsed}
+            {callPhase === 'connecting' ? '连接中...' : callElapsed}
           </div>
           <div className={styles.callRtcBadge}>RTC</div>
         </div>
@@ -488,7 +490,7 @@ export function RtcCallOverlayUI({
           {errorMessage || callStatusText}
         </div>
 
-        <button className={styles.callHangup} onClick={onHangup} title="End call">
+        <button className={styles.callHangup} onClick={onHangup} title="结束通话">
           <IconPhoneOff />
         </button>
       </div>

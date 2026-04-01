@@ -28,7 +28,7 @@ export function GroupCreateDialog({ onClose, onSend }: GroupCreateDialogProps) {
   return (
     <div style={styles.overlay} onClick={onClose}>
       <div style={styles.dialog} onClick={(e) => e.stopPropagation()}>
-        <h3 style={styles.title}>New Group</h3>
+        <h3 style={styles.title}>新建群组</h3>
 
         <input
           style={styles.input}
@@ -38,7 +38,7 @@ export function GroupCreateDialog({ onClose, onSend }: GroupCreateDialogProps) {
           autoFocus
         />
 
-        <div style={styles.label}>Select members (at least 2):</div>
+        <div style={styles.label}>选择群组成员 (至少 2 个):</div>
         <div style={styles.botList}>
           {bots.map((bot) => (
             <label key={bot.name} style={styles.botItem}>
@@ -54,7 +54,7 @@ export function GroupCreateDialog({ onClose, onSend }: GroupCreateDialogProps) {
         </div>
 
         <div style={styles.actions}>
-          <button style={styles.cancelBtn} onClick={onClose}>Cancel</button>
+          <button style={styles.cancelBtn} onClick={onClose}>取消</button>
           <button
             style={{
               ...styles.createBtn,
@@ -63,7 +63,7 @@ export function GroupCreateDialog({ onClose, onSend }: GroupCreateDialogProps) {
             disabled={!name.trim() || selected.size < 2}
             onClick={handleCreate}
           >
-            Create Group
+            创建群组
           </button>
         </div>
       </div>

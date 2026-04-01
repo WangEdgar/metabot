@@ -144,7 +144,7 @@ export function MemoryView() {
       setFolders(f);
       setDocuments(d);
     } catch {
-      setError('Could not connect to MetaMemory server');
+      setError('无法连接到 MetaMemory 知识库服务器');
     } finally {
       setLoading(false);
     }
@@ -184,7 +184,7 @@ export function MemoryView() {
       const full = await fetchDocument(doc.id);
       setSelectedDoc(full);
     } catch {
-      setError('Failed to load document');
+      setError('加载文档详情失败');
     } finally {
       setLoading(false);
     }
@@ -201,7 +201,7 @@ export function MemoryView() {
       const results = await searchDocuments(searchQuery);
       setDocuments(results);
     } catch {
-      setError('Search failed');
+      setError('搜索失败');
     } finally {
       setLoading(false);
     }
@@ -240,12 +240,12 @@ export function MemoryView() {
       {/* Folder tree sidebar */}
       <div className={styles.treeSidebar}>
         <div className={styles.treeHeader}>
-          <span className={styles.treeTitle}>Folders</span>
+          <span className={styles.treeTitle}>文件目录</span>
           <div className={styles.treeActions}>
             <button
               className={styles.treeActionBtn}
               onClick={loadData}
-              title="Refresh"
+              title="刷新"
             >
               <IconRefresh />
             </button>
@@ -262,7 +262,7 @@ export function MemoryView() {
             <span className={styles.treeItemIcon}>
               <IconBook />
             </span>
-            All Documents
+            所有文档
           </div>
           {renderFolders(null, 0)}
         </div>
@@ -276,7 +276,7 @@ export function MemoryView() {
             className={`${styles.folderPill} ${!selectedFolder ? styles.folderPillActive : ''}`}
             onClick={handleShowAll}
           >
-            All
+            全部
           </button>
           {folders.map((folder) => (
             <button
@@ -293,7 +293,7 @@ export function MemoryView() {
         <div className={styles.searchBar}>
           <input
             className={styles.searchInput}
-            placeholder="Search documents..."
+            placeholder="搜索文档..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
@@ -320,7 +320,7 @@ export function MemoryView() {
         {loading && (
           <div className={styles.loading}>
             <span className={styles.loadingSpinner} />
-            Loading...
+            加载中...
           </div>
         )}
 
@@ -332,7 +332,7 @@ export function MemoryView() {
               onClick={() => setSelectedDoc(null)}
             >
               <IconArrowLeft />
-              Back to list
+              返回列表
             </button>
 
             <div className={styles.docViewerHeader}>
@@ -341,12 +341,12 @@ export function MemoryView() {
                 <span>{selectedDoc.path}</span>
                 {selectedDoc.updated_at && (
                   <span>
-                    Updated{' '}
+                    最后更新于{' '}
                     {new Date(selectedDoc.updated_at).toLocaleDateString()}
                   </span>
                 )}
                 {selectedDoc.created_by && (
-                  <span>by {selectedDoc.created_by}</span>
+                  <span>作者：{selectedDoc.created_by}</span>
                 )}
               </div>
               {selectedDoc.tags && selectedDoc.tags.length > 0 && (
@@ -365,7 +365,7 @@ export function MemoryView() {
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[rehypeHighlight]}
               >
-                {selectedDoc.content || '*(No content)*'}
+                {selectedDoc.content || '*（暂无内容）*'}
               </ReactMarkdown>
             </div>
           </div>
@@ -374,11 +374,11 @@ export function MemoryView() {
             <div className={styles.emptyIcon}>
               <IconBook />
             </div>
-            <div className={styles.emptyTitle}>No documents found</div>
+            <div className={styles.emptyTitle}>没有找到文档</div>
             <div className={styles.emptySubtitle}>
               {searchQuery
-                ? 'Try a different search query'
-                : 'Connect to MetaMemory to browse documents'}
+                ? '尝试更换搜索词重试'
+                : '未能连接到知识库服务器'}
             </div>
           </div>
         ) : (

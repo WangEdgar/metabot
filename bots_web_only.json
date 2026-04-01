@@ -1,0 +1,32 @@
+{
+  "feishuBots": [],
+  "telegramBots": [],
+  "wechatBots": [],
+  "webBots": [
+    {
+      "name": "coding-assistant",
+      "description": "编程和代码助手",
+      "defaultWorkingDirectory": "D:\\\\Work\\\\Metabot",
+      "maxTurns": 30,
+      "maxBudgetUsd": 1,
+      "model": "claude-3-5-sonnet-20241022"
+    },
+    {
+      "name": "document-helper",
+      "description": "文档编写和整理助手",
+      "defaultWorkingDirectory": "D:\\\\Work\\\\Metabot",
+      "maxTurns": 20,
+      "maxBudgetUsd": 0.5,
+      "model": "claude-3-5-sonnet-20241022"
+    },
+    {
+      "name": "general-qa",
+      "description": "通用问答助手",
+      "defaultWorkingDirectory": "D:\\\\Work\\\\Metabot",
+      "maxTurns": 15,
+      "maxBudgetUsd": 0.3,
+      "model": "claude-3-5-sonnet-20241022"
+    }
+  ],
+  "peers": []
+}

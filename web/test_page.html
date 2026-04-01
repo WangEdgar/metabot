@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MetaBot 测试页面</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .container { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .success { color: #28a745; }
+        .error { color: #dc3545; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 4px; overflow: auto; }
+    </style>
+</head>
+<body>
+    <h1>MetaBot 服务测试</h1>
+    
+    <div class="container">
+        <h3>API 测试</h3>
+        <button onclick="testAPI()">测试API健康检查</button>
+        <button onclick="testAPIWithoutToken()">测试无Token访问</button>
+        <div id="apiResult"></div>
+    </div>
+    
+    <div class="container">
+        <h3>WebSocket 测试</h3>
+        <button onclick="testWebSocket()">测试WebSocket连接</button>
+        <div id="wsResult"></div>
+    </div>
+    
+    <div class="container">
+        <h3>服务信息</h3>
+        <p><strong>Token:</strong> <code>gKlOCrh6uecXZL2a9FW3AI4y7BdMHsv1</code></p>
+        <p><strong>API地址:</strong> <code>http://localhost:9100/api/</code></p>
+        <p><strong>WebSocket地址:</strong> <code>ws://localhost:9100/ws</code></p>
+        <p><strong>Web界面:</strong> <a href="/web/?token=gKlOCrh6uecXZL2a9FW3AI4y7BdMHsv1">点击这里访问</a></p>
+    </div>
+
+    <script>
+        const API_TOKEN = 'gKlOCrh6uecXZL2a9FW3AI4y7BdMHsv1';
+        
+        function showResult(elementId, message, isSuccess) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<pre class="${isSuccess ? 'success' : 'error'}">${message}</pre>`;
+        }
+        
+        function testAPI() {
+            showResult('apiResult', '正在测试API...', true);
+            
+            // 使用URL参数传递token
+            fetch(`/api/health?token=${encodeURIComponent(API_TOKEN)}`)
+                .then(response => response.json())
+                .then(data => {
+                    showResult('apiResult', `✅ API测试成功！\n${JSON.stringify(data, null, 2)}`, true);
+                })
+                .catch(error => {
+                    showResult('apiResult', `❌ API测试失败: ${error.message}`, false);
+                });
+        }
+        
+        function testAPIWithoutToken() {
+            showResult('apiResult', '正在测试无Token访问...', true);
+            
+            fetch('/api/health')
+                .then(response => response.json())
+                .then(data => {
+                    showResult('apiResult', `无Token访问结果:\n${JSON.stringify(data, null, 2)}`, false);
+                })
+                .catch(error => {
+                    showResult('apiResult', `无Token访问失败: ${error.message}`, false);
+                });
+        }
+        
+        function testWebSocket() {
+            showResult('wsResult', '正在测试WebSocket连接...', true);
+            
+            const socket = new WebSocket(`ws://${window.location.hostname}:9100/ws?token=${encodeURIComponent(API_TOKEN)}`);
+            
+            socket.onopen = function() {
+                showResult('wsResult', '✅ WebSocket连接成功！', true);
+                
+                // 发送ping消息
+                socket.send(JSON.stringify({ type: 'ping' }));
+                
+                setTimeout(() => {
+                    socket.close();
+                    document.getElementById('wsResult').innerHTML += '<pre>连接已关闭</pre>';
+                }, 2000);
+            };
+            
+            socket.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    document.getElementById('wsResult').innerHTML += `<pre>收到消息: ${JSON.stringify(data, null, 2)}</pre>`;
+                } catch (e) {
+                    document.getElementById('wsResult').innerHTML += `<pre>收到消息: ${event.data}</pre>`;
+                }
+            };
+            
+            socket.onerror = function(error) {
+                showResult('wsResult', `❌ WebSocket连接错误`, false);
+            };
+        }
+        
+        // 页面加载时自动测试API
+        window.onload = function() {
+            setTimeout(testAPI, 1000);
+        };
+    </script>
+</body>
+</html>

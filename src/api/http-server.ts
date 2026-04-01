@@ -110,7 +110,7 @@ export function startApiServer(options: ApiServerOptions): http.Server {
 
     try {
       // GET /api/health — always handled here (lightweight)
-      if (method === 'GET' && url === '/api/health') {
+      if (method === 'GET' && (url === '/api/health' || url.startsWith('/api/health?'))) {
         const peerStatuses = peerManager?.getPeerStatuses() ?? [];
         jsonResponse(res, 200, {
           status: 'ok',

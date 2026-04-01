@@ -128,7 +128,6 @@ export function ChatSidePanel({ botName, botStatus, onClose }: ChatSidePanelProp
         <MessageList
           messages={messages}
           autoScrollRef={autoScrollRef}
-          isRunning={isRunning}
           onAnswer={handleAnswer}
         />
       </div>

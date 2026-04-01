@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MetaBot 简单测试界面</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
+        .container { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        .success { background: #d4edda; border-color: #c3e6cb; }
+        .error { background: #f8d7da; border-color: #f5c6cb; }
+        .info { background: #d1ecf1; border-color: #bee5eb; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .log { margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 4px; max-height: 300px; overflow-y: auto; font-family: monospace; font-size: 12px; }
+        .status { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; }
+        .online { background: #28a745; }
+        .offline { background: #dc3545; }
+        .connecting { background: #ffc107; }
+    </style>
+</head>
+<body>
+    <h1>🔧 MetaBot 简单测试界面</h1>
+    
+    <div class="container info">
+        <h3>📋 测试说明</h3>
+        <p>这个简单的Web界面用于测试MetaBot服务是否正常工作。</p>
+        <p><strong>API Token:</strong> <code>gKlOCrh6uecXZL2a9FW3AI4y7BdMHsv1</code></p>
+        <p><strong>WebSocket URL:</strong> <code>ws://127.0.0.1:9100/ws?token=gKlOCrh6uecXZL2a9FW3AI4y7BdMHsv1</code></p>
+    </div>
+    
+    <div class="container">
+        <h3>🔌 WebSocket连接测试</h3>
+        <button onclick="connectWebSocket()">连接WebSocket</button>
+        <button onclick="disconnectWebSocket()">断开连接</button>
+        <button onclick="sendTestMessage()">发送测试消息</button>
+        
+        <div class="log" id="wsLog"></div>
+        
+        <div style="margin-top: 10px;">
+            <span class="status" id="wsStatus"></span>
+            <span id="wsStatusText">未连接</span>
+        </div>
+    </div>
+    
+    <div class="container">
+        <h3>💬 聊天测试</h3>
+        <div>
+            <input type="text" id="messageInput" placeholder="输入消息..." style="width: 70%; padding: 8px;">
+            <button onclick="sendMessage()">发送</button>
+        </div>
+        <div class="log" id="chatLog"></div>
+    </div>
+    
+    <div class="container">
+        <h3>📊 服务状态</h3>
+        <div id="serviceStatus">正在检查服务状态...</div>
+        <button onclick="checkServiceStatus()">检查状态</button>
+    </div>
+
+    <script>
+        const API_TOKEN = 'gKlOCrh6uecXZL2a9FW3AI4y7BdMHsv1';
+        const WS_URL = 'ws://127.0.0.1:9100/ws';
+        let socket = null;
+        
+        function logTo(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            const timestamp = new Date().toLocaleTimeString();
+            const color = type === 'error' ? '#dc3545' : 
+                         type === 'success' ? '#28a745' : 
+                         type === 'warning' ? '#ffc107' : '#007bff';
+            
+            element.innerHTML += `<div style="color: ${color}; margin: 2px 0;">[${timestamp}] ${message}</div>`;
+            element.scrollTop = element.scrollHeight;
+        }
+        
+        function updateStatus(status) {
+            const statusElement = document.getElementById('wsStatus');
+            const textElement = document.getElementById('wsStatusText');
+            
+            statusElement.className = 'status';
+            if (status === 'connected') {
+                statusElement.classList.add('online');
+                textElement.textContent = '已连接';
+            } else if (status === 'connecting') {
+                statusElement.classList.add('connecting');
+                textElement.textContent = '连接中...';
+            } else {
+                statusElement.classList.add('offline');
+                textElement.textContent = '未连接';
+            }
+        }
+        
+        function connectWebSocket() {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                logTo('wsLog', 'WebSocket已经连接', 'warning');
+                return;
+            }
+            
+            updateStatus('connecting');
+            logTo('wsLog', '正在连接WebSocket...', 'info');
+            
+            const wsUrl = `${WS_URL}?token=${encodeURIComponent(API_TOKEN)}`;
+            socket = new WebSocket(wsUrl);
+            
+            socket.onopen = function() {
+                updateStatus('connected');
+                logTo('wsLog', '✅ WebSocket连接成功！', 'success');
+                logTo('wsLog', '可以开始发送消息了', 'info');
+            };
+            
+            socket.onmessage = function(event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    logTo('wsLog', `📨 收到消息: ${JSON.stringify(data, null, 2)}`, 'success');
+                    
+                    // 如果是聊天消息，也显示在聊天区域
+                    if (data.type === 'message' || data.content) {
+                        logTo('chatLog', `🤖 ${data.content || JSON.stringify(data)}`, 'info');
+                    }
+                } catch (e) {
+                    logTo('wsLog', `📨 收到消息: ${event.data}`, 'info');
+                }
+            };
+            
+            socket.onerror = function(error) {
+                updateStatus('offline');
+                logTo('wsLog', '❌ WebSocket连接错误', 'error');
+                logTo('wsLog', '可能的原因:', 'error');
+                logTo('wsLog', '1. 服务未运行', 'error');
+                logTo('wsLog', '2. Token无效', 'error');
+                logTo('wsLog', '3. 防火墙阻止连接', 'error');
+            };
+            
+            socket.onclose = function(event) {
+                updateStatus('offline');
+                if (event.wasClean) {
+                    logTo('wsLog', '连接正常关闭', 'info');
+                } else {
+                    logTo('wsLog', `连接异常关闭: code=${event.code}`, 'warning');
+                }
+            };
+        }
+        
+        function disconnectWebSocket() {
+            if (socket) {
+                socket.close();
+                socket = null;
+                updateStatus('offline');
+                logTo('wsLog', '已断开WebSocket连接', 'info');
+            } else {
+                logTo('wsLog', 'WebSocket未连接', 'warning');
+            }
+        }
+        
+        function sendTestMessage() {
+            if (!socket || socket.readyState !== WebSocket.OPEN) {
+                logTo('wsLog', '请先连接WebSocket', 'warning');
+                return;
+            }
+            
+            const testMessage = {
+                type: 'ping',
+                timestamp: Date.now(),
+                message: '测试消息'
+            };
+            
+            socket.send(JSON.stringify(testMessage));
+            logTo('wsLog', `📤 发送测试消息: ${JSON.stringify(testMessage)}`, 'info');
+        }
+        
+        function sendMessage() {
+            if (!socket || socket.readyState !== WebSocket.OPEN) {
+                logTo('chatLog', '请先连接WebSocket', 'warning');
+                return;
+            }
+            
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (!message) {
+                logTo('chatLog', '请输入消息', 'warning');
+                return;
+            }
+            
+            const chatMessage = {
+                type: 'message',
+                content: message,
+                timestamp: Date.now()
+            };
+            
+            socket.send(JSON.stringify(chatMessage));
+            logTo('chatLog', `👤 你: ${message}`, 'info');
+            input.value = '';
+        }
+        
+        function checkServiceStatus() {
+            const statusElement = document.getElementById('serviceStatus');
+            statusElement.innerHTML = '正在检查服务状态...';
+            
+            // 检查端口9100
+            fetch('http://localhost:9100/', { mode: 'no-cors' })
+                .then(() => {
+                    statusElement.innerHTML = '✅ 服务端口9100可访问';
+                    statusElement.style.color = '#28a745';
+                })
+                .catch(() => {
+                    statusElement.innerHTML = '❌ 服务端口9100无法访问';
+                    statusElement.style.color = '#dc3545';
+                });
+        }
+        
+        // 页面加载时自动检查服务状态
+        window.onload = function() {
+            checkServiceStatus();
+            // 3秒后自动尝试连接
+            setTimeout(connectWebSocket, 3000);
+        };
+    </script>
+</body>
+</html>

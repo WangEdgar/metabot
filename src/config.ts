@@ -1,4 +1,4 @@
-import 'dotenv/config';
+﻿import 'dotenv/config';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -374,7 +374,7 @@ export function loadAppConfig(): AppConfig {
     if (process.env.WECHAT_BOT_TOKEN || process.env.WECHAT_ILINK_ENABLED === 'true') {
       wechatBots = [wechatBotFromEnv()];
     }
-    if (feishuBots.length === 0 && telegramBots.length === 0 && wechatBots.length === 0) {
+    if (feishuBots.length === 0 && telegramBots.length === 0 && wechatBots.length === 0 && webBots.length === 0) {
       throw new Error('No bot configured. Set FEISHU_APP_ID/FEISHU_APP_SECRET, TELEGRAM_BOT_TOKEN, or WECHAT_ILINK_ENABLED=true, or use BOTS_CONFIG for multi-bot mode.');
     }
   }
@@ -459,3 +459,4 @@ export function loadAppConfig(): AppConfig {
     peers,
   };
 }
+

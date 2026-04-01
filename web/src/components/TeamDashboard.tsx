@@ -42,11 +42,11 @@ export function TeamDashboard() {
   }, [fetchStatus]);
 
   if (loading && !teamStatus) {
-    return <div className="team-dashboard"><div className="team-loading">Loading team status...</div></div>;
+    return <div className="team-dashboard"><div className="team-loading">正在加载团队状态...</div></div>;
   }
 
   if (error && !teamStatus) {
-    return <div className="team-dashboard"><div className="team-error">Error: {error}</div></div>;
+    return <div className="team-dashboard"><div className="team-error">错误: {error}</div></div>;
   }
 
   const { bots, summary } = teamStatus!;
@@ -54,30 +54,30 @@ export function TeamDashboard() {
   return (
     <div className="team-dashboard">
       <div className="team-header">
-        <h2>Agent Team</h2>
-        <button className="team-refresh" onClick={fetchStatus} title="Refresh">&#x21bb;</button>
+        <h2>智能助手团队</h2>
+        <button className="team-refresh" onClick={fetchStatus} title="刷新">&#x21bb;</button>
       </div>
 
       <div className="team-summary">
         <div className="summary-card">
           <span className="summary-value">{summary.totalBots}</span>
-          <span className="summary-label">Total Agents</span>
+          <span className="summary-label">助手总数</span>
         </div>
         <div className="summary-card summary-busy">
           <span className="summary-value">{summary.busyBots}</span>
-          <span className="summary-label">Busy</span>
+          <span className="summary-label">运行中</span>
         </div>
         <div className="summary-card summary-idle">
           <span className="summary-value">{summary.idleBots}</span>
-          <span className="summary-label">Idle</span>
+          <span className="summary-label">空闲</span>
         </div>
         <div className="summary-card">
           <span className="summary-value">{formatCost(summary.totalCostUsd)}</span>
-          <span className="summary-label">Total Cost</span>
+          <span className="summary-label">总花费</span>
         </div>
         <div className="summary-card">
           <span className="summary-value">{summary.totalTasks}</span>
-          <span className="summary-label">Total Tasks</span>
+          <span className="summary-label">总任务数</span>
         </div>
       </div>
 
@@ -117,16 +117,16 @@ export function TeamDashboard() {
               <div className="bot-current-task">
                 <span className="task-indicator" />
                 <span className="task-info">
-                  Running for {formatDuration(bot.currentTask.durationMs)}
+                  已运行 {formatDuration(bot.currentTask.durationMs)}
                 </span>
               </div>
             )}
 
             <div className="bot-stats">
-              <span>{bot.stats.totalTasks} tasks</span>
+              <span>{bot.stats.totalTasks} 个任务</span>
               <span>{formatCost(bot.stats.totalCostUsd)}</span>
               {bot.stats.failedTasks > 0 && (
-                <span className="failed-count">{bot.stats.failedTasks} failed</span>
+                <span className="failed-count">{bot.stats.failedTasks} 失败</span>
               )}
             </div>
           </div>
