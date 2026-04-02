@@ -48,6 +48,7 @@ Web Browser → WebSocket (/ws) → ws-server.ts → MessageBridge.executeApiTas
 - **`src/bridge/rate-limiter.ts`** — Throttles card updates to avoid Feishu API rate limits (default 1.5s interval). Keeps only the latest pending update.
 - **`src/api/peer-manager.ts`** — Manages cross-instance bot discovery and task forwarding. Polls peer MetaBot instances every 30s, caches their bot lists, supports qualified name routing (`peerName/botName`). Anti-loop via `X-MetaBot-Origin` header.
 - **`src/web/ws-server.ts`** — WebSocket server for the Web UI. Handles upgrade on `/ws`, token auth via `?token=`, heartbeat, and routes `chat`/`stop`/`answer` messages. Also serves static files from `dist/web/` for the SPA.
+- **`src/scheduler/task-scheduler.ts`** — Manages recurring tasks like AI news daily search. Schedules cron jobs, executes tasks via bot bridges, prevents duplicate tasks.
 
 ### Outputs Directory Pattern
 
@@ -61,6 +62,33 @@ When Claude produces output files (images, PDFs, documents, etc.), they are auto
 6. **Fallback** — The old image detection (Write tool file_path tracking + response text regex) still works as a fallback for images not placed in the outputs directory.
 
 Key module: **`src/bridge/outputs-manager.ts`** — Encapsulates the outputs dir lifecycle (prepare, scan, cleanup, file type mapping).
+
+### Task Scheduler and AI News Daily Task
+
+Automatically schedules recurring tasks using cron expressions. The primary use case is the AI news daily search task that runs every day at 9:00 AM (configurable via `AI_NEWS_CRON_EXPR`).
+
+**Key components:**
+- **`src/scheduler/task-scheduler.ts`** — `TaskScheduler` class that manages recurring tasks, prevents duplicates, and executes tasks via bot bridges.
+- **`src/index.ts` initialization** — On startup, if Feishu bots are available, reads the prompt from `prompts/ai-news-search.md` and schedules the daily task.
+- **`prompts/ai-news-search.md`** — Detailed prompt instructing Claude to search for latest AI news, organize into structured Markdown, and save to MetaMemory.
+
+**Environment variables (in `.env.example`):**
+- `AI_NEWS_ENABLED=true` — Set to `false` to disable AI news daily task
+- `AI_NEWS_CRON_EXPR="0 9 * * *"` — Cron expression for daily task (default: 9:00 AM)
+- `AI_NEWS_TIMEZONE=Asia/Shanghai` — Timezone for the task
+
+**Task flow:**
+1. Scheduler triggers at configured cron time
+2. Executes the AI news search prompt via the first Feishu bot
+3. Claude uses WebSearch to find latest AI news (past 24 hours)
+4. Results are organized into structured Markdown with sections: Daily Summary, Technical Breakthroughs, Industry News, Policy & Ethics, Open Source Projects, Future Trends
+5. Document is saved to MetaMemory in `/AI-News/Daily/` folder with appropriate tags
+6. Streaming cards are shown during execution (configurable via `sendCards`)
+
+**Notes:**
+- The task uses a dedicated chat ID `ai-news-daily-task` to avoid conflicts with user chats.
+- Duplicate task prevention checks for existing tasks with the same chat ID and bot name.
+- If the prompt file is missing, a fallback prompt is used.
 
 ### Wiki Sync (MetaMemory → Feishu Wiki)
 
@@ -146,6 +174,25 @@ A full-featured React SPA served at `/web/` with real-time WebSocket streaming. 
 **Static file serving**: Hashed assets (`/web/assets/*-<hash>.js`) get `Cache-Control: immutable` (1 year). `index.html` gets `no-cache`. Missing assets return 404 (not SPA fallback) to prevent stale-cache white-screen issues.
 
 **Dev workflow**: Run `cd web && npm run dev` for Vite dev server (port 5173) with API/WS proxy to 9100. Production: `npm run build:web` builds to `dist/web/`, served by MetaBot's HTTP server.
+
+### Local Launcher and Scripts
+
+For local development and easier startup, the project includes a local HTML launcher and utility scripts:
+
+**`MetaBot启动器.html`** — Local HTML launcher with a visual interface for starting/stopping the service, checking status, and accessing web interfaces. Features:
+- One-click service start/stop (uses `metabot:` protocol handlers for silent background execution)
+- Real-time boot log polling via `/api/boot-log` endpoint
+- Quick access links to Web UI, API health check, MetaMemory interface
+- WebSocket connection testing
+- WeChat QR code login display (when WeChat bots are configured)
+
+**`scripts/copy-static.js`** — Utility script used during build to copy static files from `src/memory/static/` to `dist/memory/static/`. Replaces the simple `cp -r` command to ensure cross-platform compatibility (Windows/macOS/Linux).
+
+**Build script changes** (`package.json`):
+- `build` script now uses `node scripts/copy-static.js` instead of `cp -r`
+- `build:web` uses `npx vite build` instead of `./node_modules/.bin/vite build`
+
+**Usage:** Open `MetaBot启动器.html` directly in a browser (file:// protocol). The launcher works best when the MetaBot service is configured with an API secret token (set via `API_SECRET` env var). The launcher includes a hardcoded token for local testing.
 
 ## Configuration
 

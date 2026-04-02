@@ -1,4 +1,5 @@
 import * as path from 'node:path';
+import * as fs from 'node:fs';
 import * as lark from '@larksuiteoapi/node-sdk';
 import { loadAppConfig, type BotConfig } from './config.js';
 import { createLogger, type Logger } from './utils/logger.js';
@@ -184,6 +185,72 @@ async function main() {
 
   // Create task scheduler
   const scheduler = new TaskScheduler(registry, logger);
+
+  // Initialize AI news daily task if Feishu bots are available
+  if (feishuHandles.length > 0) {
+    // Check if AI news daily task is enabled
+    const aiNewsEnabled = process.env.AI_NEWS_ENABLED !== 'false'; // Default: true
+    if (!aiNewsEnabled) {
+      logger.info('AI新闻日报定时任务已禁用 (AI_NEWS_ENABLED=false)');
+    } else {
+      try {
+        // Read the AI news search prompt
+        const promptPath = path.resolve(process.cwd(), 'prompts', 'ai-news-search.md');
+        let promptText = '';
+        if (fs.existsSync(promptPath)) {
+          promptText = fs.readFileSync(promptPath, 'utf-8');
+        } else {
+          // Fallback prompt if file not found
+          promptText = `Search for the latest AI/artificial intelligence news, breakthroughs, research papers, and industry developments from the past 24 hours. Use WebSearch to find authoritative sources. Organize the findings into a structured Markdown document with sections: Daily Summary, Technical Breakthroughs, Industry News, Policy & Ethics, Open Source Projects, and Future Trends. Save the document to MetaMemory using the mm command, placing it in the '/AI-News/Daily' folder with title "AI新闻日报 - \${new Date().toLocaleDateString('zh-CN')}" and tags "ai-news,daily,artificial-intelligence". Include source links and ensure the content is comprehensive yet concise.`;
+        }
+
+        // Use the first Feishu bot for the scheduled task
+        const targetBot = feishuHandles[0];
+        const chatId = 'ai-news-daily-task'; // Use a dedicated chat ID for the scheduled task
+
+        // Check if similar recurring task already exists
+        const existingTasks = scheduler.listRecurringTasks();
+        const aiNewsTaskExists = existingTasks.some(task =>
+          task.chatId === chatId &&
+          task.botName === targetBot.name &&
+          task.label?.includes('AI新闻')
+        );
+
+        if (!aiNewsTaskExists) {
+          // Get cron expression and timezone from env or use defaults
+          const cronExpr = process.env.AI_NEWS_CRON_EXPR || '0 9 * * *'; // 9:00 AM daily
+          const timezone = process.env.AI_NEWS_TIMEZONE || 'Asia/Shanghai';
+
+          const recurringTask = scheduler.scheduleRecurring({
+            botName: targetBot.name,
+            chatId,
+            prompt: promptText,
+            cronExpr,
+            timezone,
+            sendCards: true, // Show streaming cards
+            label: 'AI新闻日报 - 自动搜索AI新闻',
+          });
+
+          logger.info(
+            {
+              taskId: recurringTask.id,
+              botName: recurringTask.botName,
+              chatId: recurringTask.chatId,
+              cronExpr: recurringTask.cronExpr,
+              timezone: recurringTask.timezone,
+              nextExecuteAt: new Date(recurringTask.nextExecuteAt).toISOString(),
+              label: recurringTask.label
+            },
+            'AI新闻日报定时任务已创建'
+          );
+        } else {
+          logger.info('AI新闻日报定时任务已存在，跳过创建');
+        }
+      } catch (error: any) {
+        logger.error({ error: error.message }, 'Failed to initialize AI news daily task');
+      }
+    }
+  }
 
   // Initialize peer manager for cross-instance bot discovery
   let peerManager: PeerManager | undefined;

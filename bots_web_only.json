@@ -1,5 +1,16 @@
 {
-  "feishuBots": [],
+  "feishuBots": [
+    {
+      "name": "ClaudeCode",
+      "description": "飞书 AI 助手",
+      "feishuAppId": "cli_a94bb7c618ba5bde",
+      "feishuAppSecret": "lafHdlZ2sHxT49jyEtAeIfexhM4rI4OB",
+      "defaultWorkingDirectory": "D:\\\\Work\\\\Metabot",
+      "model": "deepseek-chat",
+      "maxTurns": 30,
+      "maxBudgetUsd": 10000
+    }
+  ],
   "telegramBots": [],
   "webBots": [
     {

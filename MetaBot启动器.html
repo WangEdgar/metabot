@@ -222,7 +222,6 @@
                         }
                     }
                     // Continue polling even if empty or online, to catch late logs
-                    checkStatus();
                     bootLogTimer = setTimeout(pollBootLog, 2000);
                 })
                 .catch(() => {

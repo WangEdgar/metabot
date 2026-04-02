@@ -141,9 +141,13 @@ export function setupWebSocketServer(
     if (secret) {
       const token = url.searchParams.get('token');
       if (token !== secret) {
+        wsLogger.warn({ 
+          received: token ? token.substring(0, 3) + '...' : 'null',
+          receivedLen: token ? token.length : 0,
+          expectedLen: secret.length 
+        }, 'WebSocket connection rejected: invalid token');
         socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
         socket.destroy();
-        wsLogger.warn('WebSocket connection rejected: invalid token');
         return;
       }
     }
