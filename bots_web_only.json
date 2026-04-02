@@ -1,7 +1,6 @@
 {
   "feishuBots": [],
   "telegramBots": [],
-  "wechatBots": [],
   "webBots": [
     {
       "name": "coding-assistant",

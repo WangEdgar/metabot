@@ -1,5 +1,6 @@
 import * as http from 'node:http';
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import type * as lark from '@larksuiteoapi/node-sdk';
 import type { Logger } from '../utils/logger.js';
 import type { BotRegistry } from './bot-registry.js';
@@ -101,8 +102,26 @@ export function startApiServer(options: ApiServerOptions): http.Server {
     const method = req.method || 'GET';
     const url = req.url || '/';
 
-    // Auth check (exempt /web/, /memory/, /api/files/)
-    if (secret && !url.startsWith('/web') && !url.startsWith('/memory') && !url.startsWith('/api/files/')) {
+    // Global CORS headers for all responses
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+
+    // CORS preflight
+    if (method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    // Auth check (exempt /web/, /memory/, /api/files/, /api/health, /api/boot-log, /api/wechat/qr-status)
+    if (secret && 
+        !url.startsWith('/web') && 
+        !url.startsWith('/memory') && 
+        !url.startsWith('/api/files/') &&
+        !url.startsWith('/api/health') &&
+        !url.startsWith('/api/boot-log') &&
+        !url.startsWith('/api/wechat/qr-status')) {
       const auth = req.headers.authorization;
       const urlToken = url.includes('token=') ? new URL(url, `http://${req.headers.host || 'localhost'}`).searchParams.get('token') : null;
       if (auth !== `Bearer ${secret}` && urlToken !== secret) {
@@ -128,10 +147,12 @@ export function startApiServer(options: ApiServerOptions): http.Server {
         return;
       }
 
-      // GET /api/boot-log — return last 50 lines from the service boot log file (no auth needed for local polling)
+      // GET /api/boot-log — return last 80 lines from the service boot log file
       if (method === 'GET' && (url === '/api/boot-log' || url.startsWith('/api/boot-log?'))) {
-        const logPath = process.env.SERVICE_LOG_FILE || '';
-        if (logPath && fs.existsSync(logPath)) {
+        // Try env var first, then fall back to fixed path relative to cwd
+        const logPath = process.env.SERVICE_LOG_FILE || 
+          path.join(process.cwd(), 'data', 'service.log');
+        if (fs.existsSync(logPath)) {
           try {
             const content = fs.readFileSync(logPath, 'utf-8');
             const lines = content.split(/\r?\n/).filter(Boolean);
@@ -140,7 +161,7 @@ export function startApiServer(options: ApiServerOptions): http.Server {
             jsonResponse(res, 200, { lines: [] });
           }
         } else {
-          jsonResponse(res, 200, { lines: [] });
+          jsonResponse(res, 200, { lines: [], note: 'Log file not found: ' + logPath });
         }
         return;
       }

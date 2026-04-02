@@ -4,10 +4,10 @@ set "action=%uri:metabot:=%"
 set "action=%action:/=%"
 
 cd /d "%~dp0"
+echo [%DATE% %TIME%] metabot_protocol_handler.bat started with uri=%uri% action=%action% >> data\launch_debug.log
 
 if "%action%"=="start" (
-    set LOG=%~dp0data\service.log
-    wscript //B //Nologo "%~dp0start_silent.vbs" "%~dp0" "%LOG%"
+    wscript //B //Nologo "%~dp0start_silent.vbs" "%~dp0"
     exit
 ) else if "%action%"=="stop" (
     taskkill /F /IM node.exe /T

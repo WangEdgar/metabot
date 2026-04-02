@@ -209,15 +209,19 @@
                 .then(r => r.json())
                 .then(data => {
                     const lines = data.lines || [];
-                    // Only show new lines since last poll
-                    const newLines = lines.slice(lastBootLogLine);
-                    lastBootLogLine = lines.length;
-                    newLines.forEach(line => {
-                        // Strip ANSI color codes for clean display
-                        const clean = line.replace(/\x1B\[[0-9;]*m/g, '').trim();
-                        if (clean) log('📋 ' + clean, 'info');
-                    });
-                    // If service is online, stop polling
+                    if (lines.length > 0) {
+                        // Only show new lines since last poll
+                        const newLines = lines.slice(lastBootLogLine);
+                        if (newLines.length > 0) {
+                            lastBootLogLine = lines.length;
+                            newLines.forEach(line => {
+                                // Strip ANSI color codes for clean display
+                                const clean = line.replace(/\x1B\[[0-9;]*m/g, '').trim();
+                                if (clean) log('📋 ' + clean, 'info');
+                            });
+                        }
+                    }
+                    // Continue polling even if empty or online, to catch late logs
                     checkStatus();
                     bootLogTimer = setTimeout(pollBootLog, 2000);
                 })
