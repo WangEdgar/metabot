@@ -1,3 +1,10 @@
+// Polyfill for Object.hasOwn (ES2022) for older browsers
+if (!Object.hasOwn) {
+  Object.hasOwn = function(obj: object, prop: string | symbol) {
+    return Object.prototype.hasOwnProperty.call(obj, prop);
+  };
+}
+
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';

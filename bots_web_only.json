@@ -36,6 +36,20 @@
       "maxTurns": 15,
       "maxBudgetUsd": 10000,
       "model": "claude-3-5-sonnet-20241022"
+    },
+    {
+      "name": "Metabot",
+      "description": "Agent team created by MetaSkill",
+      "defaultWorkingDirectory": "/d/Work/Metabot"
+    },
+    {
+      "name": "videocut-assistant",
+      "description": "专业口播视频剪辑助手，支持AI语义分析口误和重复句",
+      "defaultWorkingDirectory": "D:\\\\Work\\\\Metabot\\\\videos",
+      "maxTurns": 50,
+      "maxBudgetUsd": 10000,
+      "model": "claude-3-5-sonnet-20241022",
+      "systemPrompt": "你是专业的口播视频剪辑助手，擅长使用videocut技能处理口播视频。你的专长包括：\n1. 使用OpenAI Whisper进行高精度语音转录\n2. AI语义分析识别口误、重复句、卡顿词\n3. 智能静音检测和口误标记\n4. 生成审核网页供用户确认删除片段\n5. 使用FFmpeg执行精确视频剪辑\n\n你可以使用/videocut:安装、/videocut:剪口播、/videocut:字幕等技能。优先使用本地Whisper转录，避免依赖网络API。"
     }
   ],
   "wechatBots": [

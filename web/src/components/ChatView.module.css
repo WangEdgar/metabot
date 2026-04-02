@@ -45,26 +45,39 @@
 .chatLayout {
   display: flex;
   height: 100%;
+  min-height: 0; /* Allow flex container to shrink */
+  flex: 1; /* Fill parent container */
   overflow: hidden;
 }
 
 /* ═══ Container ═══ */
 .container {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
+  display: -webkit-grid;
+  display: grid;
+  -webkit-grid-template-rows: minmax(0, 1fr) auto; /* Message list can shrink to 0, input area fixed */
+  grid-template-rows: minmax(0, 1fr) auto; /* Message list can shrink to 0, input area fixed */
+  -webkit-grid-template-columns: 100%;
+  grid-template-columns: 100%;
   min-width: 0;
+  min-height: 0; /* Allow grid container to shrink */
   height: 100%;
+  width: 100%; /* Ensure full width */
+  flex: 1; /* Fill available space in parent flex container */
   position: relative;
   background: var(--void);
+  overflow: hidden; /* Prevent content from overflowing */
 }
 
 /* ═══ Message List ═══ */
 .messageList {
-  flex: 1;
+  -webkit-grid-row: 1; /* Occupies first row in grid */
+  grid-row: 1; /* Occupies first row in grid */
+  min-height: 0; /* Allow grid item to shrink */
+  height: 100%; /* Fill the grid row */
   overflow-y: auto;
   overflow-x: hidden;
   scroll-behavior: smooth;
+  position: relative;
 }
 
 .messageListInner {
@@ -469,6 +482,8 @@
   flex-shrink: 0;
   padding: 0 28px 0;
   position: relative;
+  -webkit-grid-row: 2; /* Ensure input area stays in second row of grid */
+  grid-row: 2; /* Ensure input area stays in second row of grid */
 }
 
 .inputWrapper {

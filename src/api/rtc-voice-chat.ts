@@ -100,7 +100,7 @@ export class RtcVoiceChatService {
       throw new Error('VOLC_ACCESS_KEY_ID and VOLC_SECRET_KEY are required for RTC');
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     const Svc = (ServiceModule as any).default ?? ServiceModule;
     this.rtcService = new Svc({
       serviceName: 'rtc',

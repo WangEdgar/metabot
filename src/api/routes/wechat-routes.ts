@@ -1,4 +1,4 @@
-import type { RouteContext, RouteHandler } from './types.js';
+import type { RouteHandler } from './types.js';
 import { jsonResponse } from './helpers.js';
 import { wechatQrStore } from '../wechat-qr-store.js';
 

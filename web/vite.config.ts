@@ -13,6 +13,7 @@ export default defineConfig({
   build: {
     outDir: '../dist/web',
     emptyOutDir: true,
+    target: 'es2020',
     rollupOptions: {
       output: {
         manualChunks: {

@@ -30,6 +30,7 @@ import {
   handleRtcRoutes,
   handleSessionRoutes,
   handleWechatRoutes,
+  handleAuthRoutes,
 } from './routes/index.js';
 import type { RouteContext } from './routes/index.js';
 
@@ -87,6 +88,7 @@ export function startApiServer(options: ApiServerOptions): http.Server {
 
   // Route handlers in priority order
   const routeHandlers = [
+    handleAuthRoutes,      // Auth routes should come first
     handleWechatRoutes,
     handleVoiceRoutes,
     handleFileRoutes,
@@ -99,6 +101,7 @@ export function startApiServer(options: ApiServerOptions): http.Server {
   ];
 
   const server = http.createServer(async (req, res) => {
+    console.error('[http-server] Request received:', req.method, req.url);
     const method = req.method || 'GET';
     const url = req.url || '/';
 
@@ -133,6 +136,7 @@ export function startApiServer(options: ApiServerOptions): http.Server {
     try {
       // GET /api/health — always handled here (lightweight)
       if (method === 'GET' && (url === '/api/health' || url.startsWith('/api/health?'))) {
+        console.error('[http-server] Handling health check');
         const peerStatuses = peerManager?.getPeerStatuses() ?? [];
         jsonResponse(res, 200, {
           status: 'ok',
@@ -166,13 +170,24 @@ export function startApiServer(options: ApiServerOptions): http.Server {
         return;
       }
 
+      console.error('[http-server] Before route handlers, url:', url);
       // Dispatch to route handlers
       for (const handler of routeHandlers) {
-        if (await handler(ctx, req, res, method, url)) return;
+        console.error('[http-server] Trying handler', handler.name || handler, 'for:', url);
+        const result = await handler(ctx, req, res, method, url);
+        if (result) {
+          console.error('[http-server] Handler', handler.name || handler, 'returned true for:', url);
+          return;
+        }
       }
+      console.error('[http-server] After route handlers, url:', url);
 
+      console.error('[http-server] Before static file serving, url:', url);
       // Static file serving for Web UI
-      if (serveStaticFiles(req, res, url)) return;
+      if (serveStaticFiles(req, res, url)) {
+        console.error('[http-server] Static file service returned true for:', url);
+        return;
+      }
 
       // 404 fallback
       jsonResponse(res, 404, { error: 'Not found' });

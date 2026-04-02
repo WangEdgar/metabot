@@ -721,20 +721,46 @@ export function serveStaticFiles(
   res: ServerResponse,
   url: string,
 ): boolean {
-  // Only handle GET /web/*
-  if (req.method !== 'GET') return false;
+  console.error('[serveStaticFiles] START url:', url, 'method:', req.method);
+  // Only handle GET and HEAD requests
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    console.error('[serveStaticFiles] Not GET or HEAD, returning false');
+    return false;
+  }
 
   // Redirect /web to /web/
   if (url === '/web') {
+    console.error('[serveStaticFiles] Redirecting /web to /web/');
     res.writeHead(301, { Location: '/web/' });
     res.end();
     return true;
   }
 
-  if (!url.startsWith('/web/')) return false;
+  // Handle /web/* static files
+  if (url.startsWith('/web/')) {
+    console.error('[serveStaticFiles] Handling /web/* request');
+    return serveWebStaticFiles(req, res, url);
+  }
 
+  // Handle /uploads/avatars/* static files
+  if (url.startsWith('/uploads/avatars/')) {
+    console.error('[serveStaticFiles] Handling /uploads/avatars/* request');
+    return serveAvatarFiles(req, res, url);
+  }
+
+  console.error('[serveStaticFiles] No match, returning false');
+  return false;
+}
+
+function serveWebStaticFiles(
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: string,
+): boolean {
+  console.error('[serveWebStaticFiles] START url:', url, 'method:', req.method);
   // Strip query string for file path resolution
   const cleanUrl = url.includes('?') ? url.slice(0, url.indexOf('?')) : url;
+  console.error('[serveWebStaticFiles] cleanUrl:', cleanUrl);
 
   // Resolve the file path relative to dist/web/
   const webRoot = path.resolve(process.cwd(), 'dist', 'web');
@@ -746,6 +772,7 @@ export function serveStaticFiles(
   }
 
   const fullPath = path.resolve(webRoot, filePath);
+  console.error('[serveWebStaticFiles] webRoot:', webRoot, 'filePath:', filePath, 'fullPath:', fullPath);
 
   // Security: prevent directory traversal
   if (!fullPath.startsWith(webRoot)) {
@@ -759,15 +786,24 @@ export function serveStaticFiles(
     if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
       const ext = path.extname(fullPath).toLowerCase();
       const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-      const content = fs.readFileSync(fullPath);
       // Hashed assets get long cache; index.html gets no-cache
       const isHashed = filePath.startsWith('assets/') && /-[a-zA-Z0-9]{8,}\./.test(filePath);
       const cacheControl = isHashed ? 'public, max-age=31536000, immutable' : 'no-cache';
-      res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
-      res.end(content);
-      return true;
+
+      if (req.method === 'HEAD') {
+        // For HEAD requests, just send headers without body
+        res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
+        res.end();
+        return true;
+      } else {
+        // For GET requests, send the file content
+        const content = fs.readFileSync(fullPath);
+        res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
+        res.end(content);
+        return true;
+      }
     }
-  } catch {
+  } catch (err: any) {
     // Fall through to SPA fallback
   }
 
@@ -794,5 +830,63 @@ export function serveStaticFiles(
   // dist/web/ doesn't exist yet
   res.writeHead(404, { 'Content-Type': 'text/plain' });
   res.end('Web UI not found. Build the web frontend first.');
+  return true;
+}
+
+function serveAvatarFiles(
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: string,
+): boolean {
+  // Strip query string for file path resolution
+  const cleanUrl = url.includes('?') ? url.slice(0, url.indexOf('?')) : url;
+
+  // Resolve the file path relative to uploads/avatars/
+  const avatarsRoot = path.resolve(process.cwd(), 'uploads', 'avatars');
+  const filePath = cleanUrl.slice('/uploads/avatars/'.length);
+
+  if (!filePath) {
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    res.end('Not found');
+    return true;
+  }
+
+  const fullPath = path.resolve(avatarsRoot, filePath);
+
+  // Security: prevent directory traversal
+  if (!fullPath.startsWith(avatarsRoot)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('Forbidden');
+    return true;
+  }
+
+  // Try to serve the file
+  try {
+    if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+      const ext = path.extname(fullPath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      // Avatar files get moderate cache (1 day) since they can be updated
+      const cacheControl = 'public, max-age=86400';
+
+      if (req.method === 'HEAD') {
+        // For HEAD requests, just send headers without body
+        res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
+        res.end();
+        return true;
+      } else {
+        // For GET requests, send the file content
+        const content = fs.readFileSync(fullPath);
+        res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
+        res.end(content);
+        return true;
+      }
+    }
+  } catch (err: any) {
+    // File not found or error reading
+  }
+
+  // Avatar file not found
+  res.writeHead(404, { 'Content-Type': 'text/plain' });
+  res.end('Avatar not found');
   return true;
 }
