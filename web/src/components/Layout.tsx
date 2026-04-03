@@ -87,16 +87,16 @@ function IconPanelLeft() {
    ═══════════════════════════════════════════════════════════════ */
 
 const GRADIENT_PAIRS = [
-  ['#00d68f', '#00b876'],
+  ['#2dd4bf', '#18b49f'],
   ['#00c9a7', '#00a88a'],
   ['#00b4d8', '#0096c7'],
   ['#22c55e', '#16a34a'],
   ['#14b8a6', '#0d9488'],
-  ['#00d68f', '#059669'],
-  ['#10b981', '#00d68f'],
+  ['#2dd4bf', '#0d9488'],
+  ['#10b981', '#2dd4bf'],
   ['#06b6d4', '#0891b2'],
   ['#00c9a7', '#14b8a6'],
-  ['#22c55e', '#00d68f'],
+  ['#22c55e', '#2dd4bf'],
 ];
 
 function hash(str: string): number {
@@ -130,7 +130,7 @@ function GradientAvatar({ name, size = 44 }: { name: string; size?: number }) {
         fill={pair[0]}
         fontSize={size * 0.38}
         fontWeight="600"
-        fontFamily="Space Grotesk, -apple-system, sans-serif"
+        fontFamily="Sora, -apple-system, sans-serif"
       >
         {initial}
       </text>

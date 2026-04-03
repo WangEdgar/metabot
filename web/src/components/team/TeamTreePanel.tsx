@@ -34,7 +34,7 @@ function StatusDot({ status, size = 8 }: { status: 'idle' | 'busy' | 'error'; si
 
 /* ── Mini avatar ── */
 
-const COLORS = ['#00d68f', '#00b4d8', '#22c55e', '#14b8a6', '#06b6d4', '#10b981', '#f59e0b', '#3b82f6', '#8b5cf6', '#ec4899'];
+const COLORS = ['#2dd4bf', '#00b4d8', '#22c55e', '#14b8a6', '#06b6d4', '#10b981', '#f59e0b', '#3b82f6', '#8b5cf6', '#ec4899'];
 
 function hash(str: string): number {
   let h = 0;

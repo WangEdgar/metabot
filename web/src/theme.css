@@ -1,71 +1,71 @@
 /* ============================================================
-   MetaBot — "NEXUS" Design System
+   MetaBot — "Refined Command Center" Design System
 
-   Philosophy: Control console meets organic tech.
-   Deep void surfaces. Electric green accents with luminous glow.
-   Geometric typography (Space Grotesk). Monospace data labels.
-   No glass morphism. No floating orbs. Clean, sharp, purposeful.
+   Philosophy: Premium, warm dark theme inspired by Linear/Arc Browser.
+   A sophisticated control center for AI agents that feels intentionally
+   designed, not AI-generated. Warm charcoal backgrounds, teal accent,
+   refined typography (Sora + IBM Plex Mono), subtle texture.
    ============================================================ */
 
 :root,
 [data-theme='dark'] {
-  /* Void backgrounds — deep, layered */
-  --void: #050508;
-  --surface-0: #0a0a0f;
-  --surface-1: #0f0f16;
-  --surface-2: #16161f;
-  --surface-3: #1c1c28;
+  /* Backgrounds — warm charcoal layers, NOT cold blue-black */
+  --void: #0c0c10;
+  --surface-0: #141418;
+  --surface-1: #1c1c22;
+  --surface-2: #24242b;
+  --surface-3: #2c2c34;
   --surface-hover: rgba(255, 255, 255, 0.04);
 
-  /* Borders — clean thin lines, no frosted glass */
+  /* Glass/overlay effects — subtle, warm-tinted */
   --glass-bg: rgba(255, 255, 255, 0.02);
   --glass-bg-hover: rgba(255, 255, 255, 0.05);
   --glass-border: rgba(255, 255, 255, 0.06);
   --glass-border-hover: rgba(255, 255, 255, 0.1);
 
-  /* Text — crisp hierarchy */
-  --text-0: #f0f0f2;
-  --text-1: #9d9da8;
-  --text-2: #56566a;
-  --text-3: #3a3a4a;
+  /* Text — warm whites */
+  --text-0: #e8e6f0;
+  --text-1: #9b99a9;
+  --text-2: #5c5a6a;
+  --text-3: #3a3942;
   --text-on-accent: #ffffff;
-  --text-on-void: #6a6a7a;
+  --text-on-void: #6a6878;
 
-  /* Accent — electric green, natural yet technological */
-  --accent: #00d68f;
-  --accent-2: #00c080;
-  --accent-hover: #00b876;
-  --accent-soft: rgba(0, 214, 143, 0.12);
-  --accent-softer: rgba(0, 214, 143, 0.06);
-  --accent-text: #5af5a0;
-  --gradient-accent: linear-gradient(135deg, #00d68f 0%, #00b876 100%);
-  --gradient-accent-subtle: linear-gradient(135deg, rgba(0, 214, 143, 0.12) 0%, rgba(0, 184, 118, 0.06) 100%);
-  --gradient-accent-vivid: linear-gradient(135deg, #00d68f 0%, #00c080 100%);
+  /* Primary accent — fresh teal (#2dd4bf), NOT purple */
+  --accent: #2dd4bf;
+  --accent-2: #22c4af;
+  --accent-hover: #18b49f;
+  --accent-soft: rgba(45, 212, 191, 0.12);
+  --accent-softer: rgba(45, 212, 191, 0.06);
+  --accent-text: #2dd4bf;
+  --gradient-accent: linear-gradient(135deg, #2dd4bf 0%, #18b49f 100%);
+  --gradient-accent-subtle: linear-gradient(135deg, rgba(45, 212, 191, 0.12) 0%, rgba(24, 180, 159, 0.06) 100%);
+  --gradient-accent-vivid: linear-gradient(135deg, #2dd4bf 0%, #22c4af 100%);
 
-  /* Semantic */
-  --green: #22c55e;
-  --green-soft: rgba(34, 197, 94, 0.12);
-  --red: #ef4444;
-  --red-soft: rgba(239, 68, 68, 0.12);
+  /* Semantic colors — refined palette */
+  --green: #10b981;
+  --green-soft: rgba(16, 185, 129, 0.12);
+  --red: #f43f5e;
+  --red-soft: rgba(244, 63, 94, 0.12);
   --amber: #f59e0b;
   --amber-soft: rgba(245, 158, 11, 0.12);
-  --blue: #3b82f6;
-  --blue-soft: rgba(59, 130, 246, 0.12);
-  --purple: #2dd4bf;
-  --purple-soft: rgba(45, 212, 191, 0.12);
+  --blue: #6366f1;
+  --blue-soft: rgba(99, 102, 241, 0.12);
+  --purple: #a855f7;
+  --purple-soft: rgba(168, 85, 247, 0.12);
 
-  /* Shadows — minimal, glow-focused */
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.6);
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.6);
-  --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.7);
-  --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.8);
-  --shadow-accent: 0 4px 24px rgba(0, 214, 143, 0.2);
-  --shadow-accent-lg: 0 8px 40px rgba(0, 214, 143, 0.25);
-  --shadow-glow: 0 0 20px rgba(0, 214, 143, 0.1);
+  /* Shadows — refined with warm undertone */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.6);
+  --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.7);
+  --shadow-accent: 0 4px 24px rgba(45, 212, 191, 0.2);
+  --shadow-accent-lg: 0 8px 40px rgba(45, 212, 191, 0.25);
+  --shadow-glow: 0 0 20px rgba(45, 212, 191, 0.1);
 
-  /* Code */
-  --code-bg: #08080d;
+  /* Code blocks */
+  --code-bg: #0f0f14;
   --code-border: rgba(255, 255, 255, 0.04);
 
   /* Scrollbar */
@@ -73,7 +73,7 @@
   --scrollbar-thumb: rgba(255, 255, 255, 0.04);
   --scrollbar-thumb-hover: rgba(255, 255, 255, 0.08);
 
-  /* Radii — sharper, more geometric */
+  /* Radii — refined, not too rounded */
   --r-xs: 3px;
   --r-sm: 5px;
   --r-md: 8px;
@@ -82,7 +82,7 @@
   --r-2xl: 20px;
   --r-full: 9999px;
 
-  /* Motion */
+  /* Motion — purposeful, restrained */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --duration-fast: 100ms;
@@ -90,24 +90,24 @@
   --duration-slow: 300ms;
   --duration-enter: 400ms;
 
-  /* Typography — geometric sans + mono */
-  --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  /* Typography — Sora (UI/Headlines) + IBM Plex Mono (Code) */
+  --font-sans: 'Sora', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'SF Mono', 'Fira Code', monospace;
 
-  /* Font scale (overridden by JS) */
+  /* Font scale */
   --font-scale: 1;
 
   /* Layout */
   --sidebar-w: 280px;
 }
 
-/* --- Light Theme — higher contrast layers --- */
+/* --- Light Theme — clean warm whites --- */
 [data-theme='light'] {
-  --void: #f0f0f3;
+  --void: #fafaf9;
   --surface-0: #ffffff;
-  --surface-1: #f5f5f7;
-  --surface-2: #e8e8ed;
-  --surface-3: #dcdce3;
+  --surface-1: #f5f5f4;
+  --surface-2: #e7e5e4;
+  --surface-3: #d6d3d1;
   --surface-hover: rgba(0, 0, 0, 0.04);
 
   --glass-bg: rgba(255, 255, 255, 0.95);
@@ -115,48 +115,65 @@
   --glass-border: rgba(0, 0, 0, 0.1);
   --glass-border-hover: rgba(0, 0, 0, 0.16);
 
-  --text-0: #111114;
-  --text-1: #44444d;
-  --text-2: #8a8a96;
-  --text-3: #c0c0c8;
+  --text-0: #1c1917;
+  --text-1: #57534e;
+  --text-2: #a8a29e;
+  --text-3: #d6d3d1;
   --text-on-accent: #ffffff;
-  --text-on-void: #8a8a96;
+  --text-on-void: #a8a29e;
 
-  --accent: #00945e;
-  --accent-2: #00875a;
-  --accent-hover: #007a4f;
-  --accent-soft: rgba(0, 148, 94, 0.1);
-  --accent-softer: rgba(0, 148, 94, 0.05);
-  --accent-text: #007a4f;
-  --gradient-accent: linear-gradient(135deg, #00945e 0%, #00875a 100%);
-  --gradient-accent-subtle: linear-gradient(135deg, rgba(0, 148, 94, 0.1) 0%, rgba(0, 135, 90, 0.05) 100%);
-  --gradient-accent-vivid: linear-gradient(135deg, #00945e 0%, #00875a 100%);
+  /* Teal accent stays consistent across themes */
+  --accent: #0d9488;
+  --accent-2: #0c857a;
+  --accent-hover: #0b766c;
+  --accent-soft: rgba(13, 148, 136, 0.1);
+  --accent-softer: rgba(13, 148, 136, 0.05);
+  --accent-text: #0d9488;
+  --gradient-accent: linear-gradient(135deg, #0d9488 0%, #0c857a 100%);
+  --gradient-accent-subtle: linear-gradient(135deg, rgba(13, 148, 136, 0.1) 0%, rgba(12, 133, 122, 0.05) 100%);
+  --gradient-accent-vivid: linear-gradient(135deg, #0d9488 0%, #0c857a 100%);
 
-  --green: #16a34a;
-  --green-soft: rgba(22, 163, 74, 0.1);
+  --green: #059669;
+  --green-soft: rgba(5, 150, 105, 0.1);
   --red: #dc2626;
   --red-soft: rgba(220, 38, 38, 0.1);
   --amber: #d97706;
   --amber-soft: rgba(217, 119, 6, 0.1);
   --blue: #2563eb;
   --blue-soft: rgba(37, 99, 235, 0.1);
-  --purple: #0d9488;
-  --purple-soft: rgba(13, 148, 136, 0.1);
+  --purple: #7c3aed;
+  --purple-soft: rgba(124, 58, 237, 0.1);
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.06);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
   --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.1);
   --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.12);
-  --shadow-accent: 0 4px 16px rgba(0, 148, 94, 0.15);
-  --shadow-accent-lg: 0 8px 32px rgba(0, 148, 94, 0.18);
-  --shadow-glow: 0 0 20px rgba(0, 148, 94, 0.08);
+  --shadow-accent: 0 4px 16px rgba(13, 148, 136, 0.15);
+  --shadow-accent-lg: 0 8px 32px rgba(13, 148, 136, 0.18);
+  --shadow-glow: 0 0 20px rgba(13, 148, 136, 0.08);
 
-  --code-bg: #f2f2f5;
+  --code-bg: #f5f5f4;
   --code-border: rgba(0, 0, 0, 0.07);
 
   --scrollbar-thumb: rgba(0, 0, 0, 0.08);
   --scrollbar-thumb-hover: rgba(0, 0, 0, 0.15);
+}
+
+/* ============================================================ Noise Texture */
+/* Subtle CSS noise/grain overlay for depth — applied to backgrounds */
+.noise::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.02;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
 }
 
 /* ============================================================ Reset */
