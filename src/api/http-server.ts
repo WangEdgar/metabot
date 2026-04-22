@@ -32,6 +32,7 @@ import {
   handleRtcRoutes,
   handleSessionRoutes,
   handleWechatRoutes,
+  handleTokenStatsRoutes,
   handleAuthRoutes,
   handleSkillHubRoutes,
 } from './routes/index.js';
@@ -106,6 +107,7 @@ export function startApiServer(options: ApiServerOptions): http.Server {
     handleRtcRoutes,
     handleSessionRoutes,
     handleSkillHubRoutes,
+    handleTokenStatsRoutes,
   ];
 
   const server = http.createServer(async (req, res) => {
@@ -146,6 +148,23 @@ export function startApiServer(options: ApiServerOptions): http.Server {
       if (method === 'GET' && (url === '/api/health' || url.startsWith('/api/health?'))) {
         console.error('[http-server] Handling health check');
         const peerStatuses = peerManager?.getPeerStatuses() ?? [];
+        // Calculate token usage summary
+        let totalTokens = 0;
+        let totalInputTokens = 0;
+        let totalOutputTokens = 0;
+        let totalRequests = 0;
+
+        for (const botInfo of registry.list()) {
+          const bot = registry.get(botInfo.name);
+          if ((bot as any)?.bridge?.tokenStatsTracker) {
+            const stats = (bot as any).bridge.tokenStatsTracker.getStats();
+            totalTokens += stats.global.totalTokens || 0;
+            totalInputTokens += stats.global.totalInputTokens || 0;
+            totalOutputTokens += stats.global.totalOutputTokens || 0;
+            totalRequests += stats.global.totalRequests || 0;
+          }
+        }
+
         jsonResponse(res, 200, {
           status: 'ok',
           uptime: Math.floor((Date.now() - startTime) / 1000),
@@ -155,6 +174,13 @@ export function startApiServer(options: ApiServerOptions): http.Server {
           peersHealthy: peerStatuses.filter((p) => p.healthy).length,
           scheduledTasks: scheduler.taskCount(),
           recurringTasks: scheduler.recurringTaskCount(),
+          tokenStats: {
+            totalTokens,
+            totalInputTokens,
+            totalOutputTokens,
+            totalRequests,
+            hasTokenStats: totalRequests > 0,
+          },
         });
         return;
       }

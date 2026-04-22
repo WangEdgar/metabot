@@ -530,6 +530,13 @@ export class TaskScheduler {
         recurringList = (parsed as PersistedData).recurringTasks || [];
       }
 
+      this.logger.debug({
+        file: PERSIST_FILE,
+        tasksFound: taskList.length,
+        recurringFound: recurringList.length,
+        rawLength: raw.length
+      }, 'loadFromDisk: parsed file');
+
       // Restore one-time tasks
       for (const task of taskList) {
         // Skip completed/cancelled/failed tasks
@@ -547,8 +554,18 @@ export class TaskScheduler {
 
       // Restore recurring tasks
       for (const recurring of recurringList) {
-        if (recurring.status === 'cancelled') continue;
+        if (recurring.status === 'cancelled') {
+          this.logger.debug({ id: recurring.id, status: recurring.status }, 'loadFromDisk: skipping cancelled recurring task');
+          continue;
+        }
 
+        this.logger.debug({
+          id: recurring.id,
+          status: recurring.status,
+          botName: recurring.botName,
+          cronExpr: recurring.cronExpr,
+          timezone: recurring.timezone
+        }, 'loadFromDisk: restoring recurring task');
         this.recurringTasks.set(recurring.id, recurring);
 
         if (recurring.status === 'active') {

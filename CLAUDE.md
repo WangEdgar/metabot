@@ -50,6 +50,56 @@ Web Browser → WebSocket (/ws) → ws-server.ts → MessageBridge.executeApiTas
 - **`src/web/ws-server.ts`** — WebSocket server for the Web UI. Handles upgrade on `/ws`, token auth via `?token=`, heartbeat, and routes `chat`/`stop`/`answer` messages. Also serves static files from `dist/web/` for the SPA.
 - **`src/scheduler/task-scheduler.ts`** — Manages recurring tasks like AI news daily search. Schedules cron jobs, executes tasks via bot bridges, prevents duplicate tasks.
 
+### Token Usage Statistics
+
+MetaBot automatically collects and logs token usage statistics for each Claude execution. The statistics include input tokens, output tokens, and cache hit/miss breakdown when available.
+
+**Statistics collected:**
+- `inputTokens`: Total input tokens consumed
+- `outputTokens`: Total output tokens generated
+- `cacheReadInputTokens`: Input tokens served from cache (cache hits)
+- `cacheCreationInputTokens`: Input tokens that triggered cache creation (cache misses)
+- `cacheReadOutputTokens`: Output tokens served from cache (if applicable)
+- `cacheCreationOutputTokens`: Output tokens that triggered cache creation (if applicable)
+
+**Logging:** Token statistics are logged at `info` level with the message "Token usage statistics". Detailed model usage breakdown (per-model token counts) is logged at `debug` level when `LOG_LEVEL=debug` is set.
+
+**Integration:** The statistics are extracted from the Claude SDK's `modelUsage` field in result messages. They appear in the CardState returned by StreamProcessor and are logged by MessageBridge after each task completion.
+
+**API Endpoints:**
+- `GET /api/token-stats` - Get aggregated token usage statistics for all bots
+- `GET /api/token-stats/:botName` - Get token statistics for a specific bot
+- `POST /api/token-stats/reset` - Reset all token statistics
+- `POST /api/token-stats/:botName/reset` - Reset token statistics for a specific bot
+- `GET /api/health` - Health check with token usage summary (total tokens, requests)
+
+**Example Response (`GET /api/token-stats`):**
+```json
+{
+  "timestamp": "2026-04-10T12:34:56.789Z",
+  "totalBots": 2,
+  "bots": {
+    "feishu-bot": {
+      "platform": "feishu",
+      "workingDirectory": "/path/to/workdir",
+      "global": {
+        "totalRequests": 10,
+        "totalInputTokens": 12500,
+        "totalOutputTokens": 7800,
+        "totalTokens": 20300,
+        "cacheReadInputTokens": 3200,
+        "cacheCreationInputTokens": 9300,
+        "lastRequestAt": 1712756096000
+      },
+      "byBot": {...},
+      "byUser": {...}
+    }
+  }
+}
+```
+
+**Storage:** Token statistics are stored in memory and reset on process restart. Use the reset endpoints to clear counters.
+
 ### Outputs Directory Pattern
 
 When Claude produces output files (images, PDFs, documents, etc.), they are automatically sent to the user in Feishu:
@@ -76,6 +126,7 @@ Automatically schedules recurring tasks using cron expressions. The primary use 
 - `AI_NEWS_ENABLED=true` — Set to `false` to disable AI news daily task
 - `AI_NEWS_CRON_EXPR="0 9 * * *"` — Cron expression for daily task (default: 9:00 AM)
 - `AI_NEWS_TIMEZONE=Asia/Shanghai` — Timezone for the task
+- `AI_NEWS_SEND_CARDS=true` — Set to `false` to disable card display for AI news task
 
 **Task flow:**
 1. Scheduler triggers at configured cron time
@@ -83,7 +134,7 @@ Automatically schedules recurring tasks using cron expressions. The primary use 
 3. Claude uses WebSearch to find latest AI news (past 24 hours)
 4. Results are organized into structured Markdown with sections: Daily Summary, Technical Breakthroughs, Industry News, Policy & Ethics, Open Source Projects, Future Trends
 5. Document is saved to MetaMemory in `/AI-News/Daily/` folder with appropriate tags
-6. Streaming cards are shown during execution (configurable via `sendCards`)
+6. Streaming cards are shown during execution (configurable via `AI_NEWS_SEND_CARDS` environment variable or `sendCards` API parameter)
 
 **Notes:**
 - The task uses a dedicated chat ID `ai-news-daily-task` to avoid conflicts with user chats.
@@ -220,6 +271,48 @@ For local development and easier startup, the project includes a local HTML laun
 - `build:web` uses `npx vite build` instead of `./node_modules/.bin/vite build`
 
 **Usage:** Open `MetaBot启动器.html` directly in a browser (file:// protocol). The launcher works best when the MetaBot service is configured with an API secret token (set via `API_SECRET` env var). The launcher includes a hardcoded token for local testing.
+
+## Documentation Structure
+
+The project has a comprehensive documentation system organized as follows:
+
+### Core Documentation
+- `README.md` / `README_EN.md` - Main project documentation
+- `CLAUDE.md` - This file (Claude Code project guidance)
+- `CHANGELOG.md` - Change log
+- `CONTRIBUTING.md` - Contribution guidelines
+- `DOCUMENTATION.md` - Documentation directory structure
+
+### Detailed Documentation (`docs/` directory)
+- `docs/index.md` / `index.zh.md` - Documentation homepage
+- `docs/about.md` / `about.zh.md` - About the project
+- `docs/troubleshooting.md` / `.zh.md` - Troubleshooting guide
+- `docs/auth-api.md` - Authentication API documentation
+- `docs/user-profile-api.md` - User profile API documentation
+- `docs/concepts/` - Conceptual documentation (architecture, security, session isolation)
+- `docs/configuration/` - Configuration documentation
+- `docs/deployment/` - Deployment documentation
+- `docs/development/` - Development documentation
+- `docs/features/` - Feature documentation
+- `docs/getting-started/` - Getting started guides
+- `docs/reference/` - API and CLI reference
+- `docs/usage/` - Usage guides
+
+### Examples (`examples/` directory)
+- `examples/ai-news/` - AI news examples
+- `examples/react-native/` - React Native examples
+
+### Reference Materials (`Reference/` directory)
+- External reference materials and source code
+
+### Scripts (`scripts/` directory)
+- Utility scripts for build and maintenance
+- `scripts/archive/` - Archived historical scripts
+
+### Documentation Website
+The documentation is published at:
+- English: https://xvirobotics.com/metabot/
+- Chinese: https://xvirobotics.com/metabot/zh/
 
 ## Configuration
 

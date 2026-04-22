@@ -2,8 +2,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import type * as http from 'node:http';
-import { jsonResponse, escapeHtml, wrapPreviewHtml } from './helpers.js';
+import { jsonResponse, escapeHtml, wrapPreviewHtml, parseJsonBody } from './helpers.js';
 import type { RouteContext } from './types.js';
+import { StorageFactory } from '../storage/storage-factory.js';
 
 export async function handleFileRoutes(
   ctx: RouteContext,
@@ -49,6 +50,194 @@ export async function handleFileRoutes(
     logger.info({ chatId, filename: safeName, size: buffer.length }, 'File uploaded');
     jsonResponse(res, 200, { path: filePath, filename: safeName, size: buffer.length });
     return true;
+  }
+
+  // --- Multipart Upload API ---
+
+  // Helper to get storage adapter
+  function getStorageAdapter() {
+    // Create local storage adapter using the same directory as existing uploads
+    const baseDir = path.join(os.tmpdir(), 'metabot-uploads');
+    return StorageFactory.createAdapter({
+      type: 'local',
+      baseDir,
+      maxFileSize: 10 * 1024 * 1024 * 1024, // 10 GB
+    });
+  }
+
+  // POST /api/uploads — initiate multipart upload
+  if (method === 'POST' && url === '/api/uploads') {
+    try {
+      const body = await parseJsonBody(req);
+      const key = body.key as string;
+      const contentType = body.contentType as string | undefined;
+      const metadata = body.metadata as Record<string, string> | undefined;
+
+      if (!key) {
+        jsonResponse(res, 400, { error: 'Missing required field: key' });
+        return true;
+      }
+
+      const storage = getStorageAdapter();
+      const upload = await storage.createMultipartUpload(key, {
+        contentType,
+        metadata,
+      });
+
+      jsonResponse(res, 200, upload);
+      return true;
+    } catch (err: any) {
+      logger.error({ err }, 'Multipart upload initiation failed');
+      jsonResponse(res, 500, { error: err.message || 'Internal server error' });
+      return true;
+    }
+  }
+
+  // POST /api/uploads/:uploadId/parts — upload a part
+  if (method === 'POST' && url.match(/^\/api\/uploads\/([^/]+)\/parts$/)) {
+    const match = url.match(/^\/api\/uploads\/([^/]+)\/parts$/);
+    const uploadId = match ? decodeURIComponent(match[1]) : '';
+
+    const urlObj = new URL(url, `http://${req.headers.host || 'localhost'}`);
+    const partNumber = parseInt(urlObj.searchParams.get('partNumber') || '0', 10);
+    const key = urlObj.searchParams.get('key') || '';
+
+    if (!uploadId || !partNumber || partNumber < 1 || !key) {
+      jsonResponse(res, 400, { error: 'Missing or invalid parameters' });
+      return true;
+    }
+
+    try {
+      const chunks: Buffer[] = [];
+      let totalSize = 0;
+      const MAX_PART_SIZE = 100 * 1024 * 1024; // 100 MB per part
+
+      await new Promise<void>((resolve, reject) => {
+        req.on('data', (chunk: Buffer) => {
+          totalSize += chunk.length;
+          if (totalSize > MAX_PART_SIZE) {
+            req.destroy();
+            reject(Object.assign(new Error('Part too large (max 100 MB)'), { statusCode: 413 }));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        req.on('end', () => resolve());
+        req.on('error', reject);
+      });
+
+      const buffer = Buffer.concat(chunks);
+      const storage = getStorageAdapter();
+      const part = await storage.uploadPart(uploadId, key, partNumber, buffer);
+
+      jsonResponse(res, 200, {
+        partNumber: part.partNumber,
+        size: part.size,
+        etag: part.etag,
+      });
+      return true;
+    } catch (err: any) {
+      logger.error({ err, uploadId, partNumber }, 'Part upload failed');
+      jsonResponse(res, err.statusCode || 500, { error: err.message || 'Internal server error' });
+      return true;
+    }
+  }
+
+  // POST /api/uploads/:uploadId/complete — complete multipart upload
+  if (method === 'POST' && url.match(/^\/api\/uploads\/([^/]+)\/complete$/)) {
+    const match = url.match(/^\/api\/uploads\/([^/]+)\/complete$/);
+    const uploadId = match ? decodeURIComponent(match[1]) : '';
+
+    try {
+      const body = await parseJsonBody(req);
+      const key = body.key as string;
+      const parts = body.parts as Array<{ partNumber: number; etag: string }>;
+
+      if (!uploadId || !key || !Array.isArray(parts) || parts.length === 0) {
+        jsonResponse(res, 400, { error: 'Missing or invalid parameters' });
+        return true;
+      }
+
+      const storage = getStorageAdapter();
+      const metadata = await storage.completeMultipartUpload(uploadId, key, parts);
+
+      jsonResponse(res, 200, metadata);
+      return true;
+    } catch (err: any) {
+      logger.error({ err, uploadId }, 'Multipart completion failed');
+      jsonResponse(res, 500, { error: err.message || 'Internal server error' });
+      return true;
+    }
+  }
+
+  // DELETE /api/uploads/:uploadId — abort multipart upload
+  if (method === 'DELETE' && url.match(/^\/api\/uploads\/[^/]+$/)) {
+    const uploadId = decodeURIComponent(url.split('/')[3]);
+    const urlObj = new URL(url, `http://${req.headers.host || 'localhost'}`);
+    const key = urlObj.searchParams.get('key') || '';
+
+    if (!uploadId || !key) {
+      jsonResponse(res, 400, { error: 'Missing required parameter: key' });
+      return true;
+    }
+
+    try {
+      const storage = getStorageAdapter();
+      await storage.abortMultipartUpload(uploadId, key);
+      jsonResponse(res, 200, { success: true });
+      return true;
+    } catch (err: any) {
+      logger.error({ err, uploadId }, 'Multipart abort failed');
+      jsonResponse(res, 500, { error: err.message || 'Internal server error' });
+      return true;
+    }
+  }
+
+  // GET /api/uploads — list multipart uploads
+  if (method === 'GET' && url === '/api/uploads') {
+    const urlObj = new URL(url, `http://${req.headers.host || 'localhost'}`);
+    const prefix = urlObj.searchParams.get('prefix') || undefined;
+
+    try {
+      const storage = getStorageAdapter();
+      const uploads = await storage.listMultipartUploads(prefix);
+      jsonResponse(res, 200, { uploads });
+      return true;
+    } catch (err: any) {
+      logger.error({ err }, 'List multipart uploads failed');
+      jsonResponse(res, 500, { error: err.message || 'Internal server error' });
+      return true;
+    }
+  }
+
+  // GET /api/uploads/:uploadId — get upload info
+  if (method === 'GET' && url.match(/^\/api\/uploads\/[^/]+$/)) {
+    const uploadId = decodeURIComponent(url.split('/')[3]);
+    const urlObj = new URL(url, `http://${req.headers.host || 'localhost'}`);
+    const key = urlObj.searchParams.get('key') || '';
+
+    if (!uploadId || !key) {
+      jsonResponse(res, 400, { error: 'Missing required parameter: key' });
+      return true;
+    }
+
+    try {
+      const storage = getStorageAdapter();
+      const allUploads = await storage.listMultipartUploads();
+      const upload = allUploads.find(u => u.uploadId === uploadId && u.key === key);
+
+      if (!upload) {
+        jsonResponse(res, 404, { error: 'Upload not found' });
+        return true;
+      }
+
+      jsonResponse(res, 200, upload);
+      return true;
+    } catch (err: any) {
+      logger.error({ err, uploadId }, 'Get upload info failed');
+      jsonResponse(res, 500, { error: err.message || 'Internal server error' });
+      return true;
+    }
   }
 
   // GET /api/files/preview/<chatId>/<filename> — convert docx/xlsx to HTML

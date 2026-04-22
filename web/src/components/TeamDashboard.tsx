@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useStore } from '../store';
+import { useWebSocket } from '../hooks/useWebSocket';
 
 function formatDuration(ms: number): string {
   if (ms < 60_000) return `${Math.round(ms / 1000)}s`;
@@ -18,8 +19,9 @@ export function TeamDashboard() {
   const setTeamStatus = useStore(s => s.setTeamStatus);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { send } = useWebSocket();
 
-  const fetchStatus = useCallback(async () => {
+  const fetchInitialStatus = useCallback(async () => {
     try {
       const res = await fetch('/api/team/status', {
         headers: { Authorization: `Bearer ${token}` },
@@ -36,10 +38,17 @@ export function TeamDashboard() {
   }, [token, setTeamStatus]);
 
   useEffect(() => {
-    fetchStatus();
-    const interval = setInterval(fetchStatus, 5000);
-    return () => clearInterval(interval);
-  }, [fetchStatus]);
+    // Initial fetch
+    fetchInitialStatus();
+
+    // Subscribe to WebSocket updates
+    send({ type: 'subscribe_team_status' });
+
+    // No interval needed - updates come via WebSocket
+    return () => {
+      // Cleanup if needed (WebSocket subscription persists until connection closes)
+    };
+  }, [fetchInitialStatus, send]);
 
   if (loading && !teamStatus) {
     return <div className="team-dashboard"><div className="team-loading">正在加载团队状态...</div></div>;
@@ -55,7 +64,7 @@ export function TeamDashboard() {
     <div className="team-dashboard">
       <div className="team-header">
         <h2>智能助手团队</h2>
-        <button className="team-refresh" onClick={fetchStatus} title="刷新">&#x21bb;</button>
+        <button className="team-refresh" onClick={fetchInitialStatus} title="刷新">&#x21bb;</button>
       </div>
 
       <div className="team-summary">

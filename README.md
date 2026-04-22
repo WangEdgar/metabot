@@ -95,7 +95,7 @@ MetaBot 支持 4 种方式与你的 Agent 团队交互：
 |------|-----------|
 | **Claude Code 内核** | 每个 Bot 都是完整的 Claude Code — Read/Write/Edit/Bash/Glob/Grep/WebSearch/MCP，`bypassPermissions` 全自动 |
 | **MetaSkill** | Agent 工厂。`/metaskill` 一键生成 `.claude/` Agent 团队（orchestrator + 专家 + reviewer） |
-| **MetaMemory** | 内嵌 SQLite 知识库，全文搜索，Web UI，变更自动同步到飞书知识库 |
+| **MetaMemory** | 三层记忆系统（短期/中期/长期），SQLite 知识库 + FTS5 全文搜索，Web UI，自动同步到飞书知识库 |
 | **IM Bridge** | 飞书、Telegram、微信（含手机端）对话任意 Agent，流式卡片 + 工具调用追踪 |
 | **Agent 总线** | Agent 通过 `mb talk` 互相对话，运行时创建/删除 Bot |
 | **定时调度器** | Cron 周期任务 + 一次性延迟任务，跨重启持久化，忙时自动重试 |
@@ -343,12 +343,18 @@ MetaBot 以 `bypassPermissions` 模式运行 Claude Code — 无交互式确认�
 | `GET` | `/api/stats` | 费用与使用统计 |
 | `GET` | `/api/metrics` | Prometheus 监控指标 |
 | `POST` | `/api/tts` | 文字转语音 |
+
+| `GET` | `/api/token-stats` | 获取所有 Bot 的 Token 使用统计 |
+| `GET` | `/api/token-stats/:botName` | 获取特定 Bot 的 Token 统计 |
+| `POST` | `/api/token-stats/reset` | 重置所有 Token 统计 |
+| `POST` | `/api/token-stats/:botName/reset` | 重置特定 Bot 的 Token 统计 |
 | `GET` | `/api/skills` | 列出技能（本地 + Peer） |
 | `GET` | `/api/skills/search?q=` | 全文搜索技能 |
 | `GET` | `/api/skills/:name` | 获取技能详情 |
 | `POST` | `/api/skills` | 发布技能 |
 | `POST` | `/api/skills/:name/install` | 安装技能到 Bot |
 | `DELETE` | `/api/skills/:name` | 删除技能 |
+
 
 </details>
 

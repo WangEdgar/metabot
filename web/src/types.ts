@@ -83,6 +83,53 @@ export interface ChatGroup {
   name: string;
   members: string[];
   createdAt: number;
+  // Collaboration protocol fields (optional)
+  protocol?: 'mention' | 'broadcast' | 'smart';
+  contextSharing?: boolean;
+  conflictResolution?: 'first' | 'vote' | 'priority';
+  status?: 'active' | 'idle' | 'collaborating';
+  description?: string;
+  owner?: string;
+}
+
+/* --- Team status types --- */
+
+export interface BotStatus {
+  name: string;
+  description?: string;
+  specialties?: string[];
+  icon?: string;
+  platform: string;
+  workingDirectory: string;
+  status: 'idle' | 'busy' | 'error';
+  currentTask?: {
+    chatId: string;
+    startTime: number;
+    durationMs: number;
+  };
+  stats: {
+    totalTasks: number;
+    completedTasks: number;
+    failedTasks: number;
+    totalCostUsd: number;
+  };
+  agents?: Array<{
+    name: string;
+    description?: string;
+    model?: string;
+    tools?: string;
+  }>;
+}
+
+export interface TeamStatus {
+  bots: BotStatus[];
+  summary: {
+    totalBots: number;
+    busyBots: number;
+    idleBots: number;
+    totalCostUsd: number;
+    totalTasks: number;
+  };
 }
 
 /* --- Memory types --- */
@@ -147,6 +194,10 @@ export type WSIncomingMessage =
   | { type: 'bots_updated'; bots: BotInfo[] }
   | { type: 'state'; chatId: string; messageId: string; state: CardState; botName?: string; groupId?: string }
   | { type: 'complete'; chatId: string; messageId: string; state: CardState; botName?: string; groupId?: string }
+  | { type: 'text_delta'; chatId: string; messageId: string; delta: string; botName?: string; groupId?: string }
+  | { type: 'tool_started'; chatId: string; messageId: string; toolName: string; detail?: string; botName?: string; groupId?: string }
+  | { type: 'tool_completed'; chatId: string; messageId: string; toolName: string; botName?: string; groupId?: string }
+  | { type: 'status_changed'; chatId: string; messageId: string; status: CardStatus; botName?: string; groupId?: string }
   | { type: 'error'; chatId: string; messageId: string; error: string }
   | { type: 'notice'; text?: string; chatId?: string; title?: string; content?: string }
   | { type: 'file'; chatId: string; url: string; name: string; mimeType: string; size?: number }
@@ -163,6 +214,7 @@ export type WSIncomingMessage =
   | { type: 'asr_transcript'; text: string; isFinal: boolean }
   | { type: 'asr_error'; error: string }
   | { type: 'asr_stopped' }
+  | { type: 'team_status_updated'; status: TeamStatus }
   | { type: 'pong' };
 
 export type WSOutgoingMessage =
@@ -180,7 +232,8 @@ export type WSOutgoingMessage =
   | { type: 'delete_session'; chatId: string }
   | { type: 'start_asr' }
   | { type: 'stop_asr' }
-  | { type: 'ping' };
+  | { type: 'ping' }
+  | { type: 'subscribe_team_status' };
 
 export type ActiveView = 'chat' | 'memory' | 'voice' | 'settings' | 'team';
 export type Theme = 'dark' | 'light';

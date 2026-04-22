@@ -91,7 +91,7 @@ Full-featured browser-based chat interface. Access at `https://your-server/web/`
 |-----------|-------------|
 | **Claude Code Kernel** | Every bot is a full Claude Code instance — Read/Write/Edit/Bash/Glob/Grep/WebSearch/MCP, `bypassPermissions` for autonomous operation |
 | **MetaSkill** | Agent factory. `/metaskill` generates a complete `.claude/` agent team (orchestrator + specialists + reviewer) |
-| **MetaMemory** | Embedded SQLite knowledge store with full-text search, Web UI, auto-syncs to Feishu Wiki |
+| **MetaMemory** | Three-layer memory system (short/mid/long term), SQLite knowledge store + FTS5 full-text search, Web UI, auto-syncs to Feishu Wiki |
 | **IM Bridge** | Chat with any agent from Feishu, Telegram, or WeChat (including mobile). Streaming cards + tool call tracking |
 | **Agent Bus** | Agents talk to each other via `mb talk`. Create/remove bots at runtime |
 | **Task Scheduler** | Cron recurring tasks + one-time delays, persisted across restarts, auto-retries when busy |
@@ -344,12 +344,18 @@ MetaBot runs Claude Code in `bypassPermissions` mode — no interactive approval
 | `GET` | `/api/stats` | Cost & usage stats |
 | `GET` | `/api/metrics` | Prometheus metrics |
 | `POST` | `/api/tts` | Text-to-speech |
+
+| `GET` | `/api/token-stats` | Get token usage statistics for all bots |
+| `GET` | `/api/token-stats/:botName` | Get token statistics for a specific bot |
+| `POST` | `/api/token-stats/reset` | Reset all token statistics |
+| `POST` | `/api/token-stats/:botName/reset` | Reset token statistics for a specific bot |
 | `GET` | `/api/skills` | List skills (local + peer) |
 | `GET` | `/api/skills/search?q=` | Full-text search skills |
 | `GET` | `/api/skills/:name` | Get skill details |
 | `POST` | `/api/skills` | Publish a skill |
 | `POST` | `/api/skills/:name/install` | Install skill to a bot |
 | `DELETE` | `/api/skills/:name` | Remove a skill |
+
 
 </details>
 

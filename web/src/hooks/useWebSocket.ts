@@ -33,6 +33,7 @@ export function useWebSocket() {
   const loadServerHistory = useStore((s) => s.loadServerHistory);
   const setAsrState = useStore((s) => s.setAsrState);
   const setAsrPartialText = useStore((s) => s.setAsrPartialText);
+  const setTeamStatus = useStore((s) => s.setTeamStatus);
 
   const wsRef = useRef<WebSocket | null>(null);
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
@@ -105,6 +106,10 @@ export function useWebSocket() {
             setBots(msg.bots);
             break;
 
+          case 'team_status_updated':
+            setTeamStatus(msg.status);
+            break;
+
           case 'state':
           case 'complete': {
             if (msg.groupId) {
@@ -135,6 +140,125 @@ export function useWebSocket() {
             // Desktop notification when task completes while tab is unfocused
             if (msg.type === 'complete' && msg.state.status === 'complete') {
               notifyTaskComplete(msg.botName || 'MetaBot', msg.state.responseText?.slice(0, 100));
+            }
+            break;
+          }
+
+          case 'text_delta': {
+            // Handle incremental text updates
+            const store = useStore.getState();
+            const session = Array.from(store.sessions.values()).find(
+              (s) => s.id === msg.chatId || (msg.groupId && s.groupId === msg.groupId)
+            );
+            if (session) {
+              const assistantMsg = session.messages.find(
+                (m) => m.id === msg.messageId && m.type === 'assistant'
+              );
+              if (assistantMsg) {
+                // Update the message with incremental text
+                const currentState = assistantMsg.state || {
+                  status: 'running',
+                  userPrompt: '',
+                  responseText: '',
+                  toolCalls: [],
+                };
+                updateMessageState(session.id, msg.messageId, {
+                  ...currentState,
+                  responseText: currentState.responseText + msg.delta,
+                  status: 'running',
+                }, msg.botName);
+              }
+            }
+            break;
+          }
+
+          case 'tool_started': {
+            // Handle tool started event
+            const store = useStore.getState();
+            const session = Array.from(store.sessions.values()).find(
+              (s) => s.id === msg.chatId || (msg.groupId && s.groupId === msg.groupId)
+            );
+            if (session) {
+              const assistantMsg = session.messages.find(
+                (m) => m.id === msg.messageId && m.type === 'assistant'
+              );
+              if (assistantMsg) {
+                const currentState = assistantMsg.state || {
+                  status: 'running',
+                  userPrompt: '',
+                  responseText: '',
+                  toolCalls: [],
+                };
+                // Add new tool call
+                const newToolCall = {
+                  name: msg.toolName,
+                  detail: msg.detail || '',
+                  status: 'running' as const,
+                };
+                updateMessageState(session.id, msg.messageId, {
+                  ...currentState,
+                  toolCalls: [...currentState.toolCalls, newToolCall],
+                  status: 'running',
+                }, msg.botName);
+              }
+            }
+            break;
+          }
+
+          case 'tool_completed': {
+            // Handle tool completed event
+            const store = useStore.getState();
+            const session = Array.from(store.sessions.values()).find(
+              (s) => s.id === msg.chatId || (msg.groupId && s.groupId === msg.groupId)
+            );
+            if (session) {
+              const assistantMsg = session.messages.find(
+                (m) => m.id === msg.messageId && m.type === 'assistant'
+              );
+              if (assistantMsg) {
+                const currentState = assistantMsg.state || {
+                  status: 'running',
+                  userPrompt: '',
+                  responseText: '',
+                  toolCalls: [],
+                };
+                // Update tool status to 'done'
+                const updatedToolCalls = currentState.toolCalls.map(tool =>
+                  tool.name === msg.toolName && tool.status === 'running'
+                    ? { ...tool, status: 'done' as const }
+                    : tool
+                );
+                updateMessageState(session.id, msg.messageId, {
+                  ...currentState,
+                  toolCalls: updatedToolCalls,
+                }, msg.botName);
+              }
+            }
+            break;
+          }
+
+          case 'status_changed': {
+            // Handle status change event
+            const store = useStore.getState();
+            const session = Array.from(store.sessions.values()).find(
+              (s) => s.id === msg.chatId || (msg.groupId && s.groupId === msg.groupId)
+            );
+            if (session) {
+              const assistantMsg = session.messages.find(
+                (m) => m.id === msg.messageId && m.type === 'assistant'
+              );
+              if (assistantMsg) {
+                const currentState = assistantMsg.state || {
+                  status: 'running',
+                  userPrompt: '',
+                  responseText: '',
+                  toolCalls: [],
+                };
+                updateMessageState(session.id, msg.messageId, {
+                  ...currentState,
+                  status: msg.status,
+                }, msg.botName);
+              }
             }
             break;
           }
@@ -306,7 +430,9 @@ export function useWebSocket() {
         if (mountedRef.current) connect();
       }, delay);
     };
-  }, [token, cleanup, setConnected, setBots, updateMessageState, addMessage, addMessageAttachment, markRunningMessagesDisconnected, addGroup, removeGroup, setGroups, setIncomingVoiceCall, addActivityEvent, renameSession, deleteSession, mergeServerSessions, loadServerHistory, setAsrState, setAsrPartialText]);
+
+  }, [token, cleanup, setConnected, setBots, updateMessageState, addMessage, addMessageAttachment, markRunningMessagesDisconnected, addGroup, removeGroup, setGroups, setIncomingVoiceCall, setAsrState, setAsrPartialText, setTeamStatus]);
+
 
   const send = useCallback(
     (msg: WSOutgoingMessage) => {
@@ -321,7 +447,7 @@ export function useWebSocket() {
   const sendBinary = useCallback(
     (data: ArrayBuffer | Uint8Array) => {
       if (wsRef.current?.readyState === WebSocket.OPEN) {
-        wsRef.current.send(data);
+        wsRef.current.send(data as Blob | ArrayBuffer);
       }
     },
     [],

@@ -28,15 +28,15 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:9100',
+        target: 'http://127.0.0.1:9100',
         changeOrigin: true,
       },
       '/ws': {
-        target: 'ws://localhost:9100',
+        target: 'ws://127.0.0.1:9100',
         ws: true,
       },
       '/memory': {
-        target: 'http://localhost:8100',
+        target: 'http://127.0.0.1:8100',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/memory/, ''),
       },
