@@ -149,8 +149,10 @@ export async function handleSyncRoutes(
   if (method === 'POST' && url === '/api/sync/document') {
     return handlePostSyncDocument(ctx, req, res);
   }
+  // GET /api/feishu/document — deprecated, use lark-cli (lark-doc skill)
   if (method === 'GET' && url.startsWith('/api/feishu/document')) {
-    return handleGetFeishuDocument(res);
+    jsonResponse(res, 501, { error: 'Use lark-cli (lark-doc skill) to read Feishu documents.' });
+    return true;
   }
   if (url.startsWith('/memory/') || url === '/memory') {
     return handleMemoryProxy(ctx, req, res, method, url, logger);

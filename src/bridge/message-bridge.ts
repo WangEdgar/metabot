@@ -84,6 +84,19 @@ export interface ApiTaskResult {
   error?: string;
 }
 
+export interface ActivityEventData {
+  type: 'task_started' | 'task_completed' | 'task_failed';
+  botName: string;
+  chatId: string;
+  userId?: string;
+  prompt?: string;
+  responsePreview?: string;
+  costUsd?: number;
+  durationMs?: number;
+  errorMessage?: string;
+  timestamp: number;
+}
+
 export class MessageBridge {
   private executor: ClaudeExecutor;
   private sessionManager: SessionManager;
@@ -96,6 +109,8 @@ export class MessageBridge {
   private runningTasks = new Map<string, RunningTask>(); // keyed by chatId
   private messageQueues = new Map<string, IncomingMessage[]>(); // per-chatId message queue
   private pendingBatches = new Map<string, PendingBatch>(); // media debounce batches
+  /** Callback for activity lifecycle events (task started/completed/failed). */
+  onActivityEvent?: (event: ActivityEventData) => void;
 
   constructor(
     private config: BotConfigBase,
@@ -119,6 +134,11 @@ export class MessageBridge {
     );
 
     this.outputHandler = new OutputHandler(logger, sender, this.outputsManager);
+  }
+
+  /** Emit an activity event if a listener is registered. */
+  private emitActivity(event: ActivityEventData): void {
+    try { this.onActivityEvent?.(event); } catch { /* ignore */ }
   }
 
   /** Inject the doc sync service for /sync commands. */
@@ -589,6 +609,7 @@ export class MessageBridge {
       abortController,
       outputsDir,
       apiContext,
+      model: session.model,
     });
 
     const rateLimiter = new RateLimiter(1500);
@@ -611,6 +632,7 @@ export class MessageBridge {
     metrics.setGauge('metabot_active_tasks', this.runningTasks.size);
 
     this.audit.log({ event: 'task_start', botName: this.config.name, chatId, userId, prompt: text });
+    this.emitActivity({ type: 'task_started', botName: this.config.name, chatId, userId, prompt: text?.slice(0, 200), timestamp: startTime });
 
     // Setup timeout
     let timedOut = false;
@@ -753,7 +775,33 @@ export class MessageBridge {
 
         // Retry execution without sessionId
         const retryHandle = this.executor.startExecution({
-          prompt, cwd, sessionId: undefined, abortController, outputsDir, apiContext,
+          prompt, cwd, sessionId: undefined, abortController, outputsDir, apiContext, model: session.model,
+        });
+        executionHandle.finish();
+        runningTask.executionHandle = retryHandle;
+
+        for await (const message of retryHandle.stream) {
+          if (abortController.signal.aborted) break;
+          resetIdleTimer();
+          const state = processor.processMessage(message);
+          lastState = state;
+          const newSid = processor.getSessionId();
+          if (newSid) this.sessionManager.setSessionId(chatId, newSid);
+          if (state.status === 'complete' || state.status === 'error') break;
+          rateLimiter.schedule(() => { this.sender.updateCard(messageId, state); });
+        }
+        await rateLimiter.cancelAndWait();
+      }
+
+      // Auto-retry with fresh session on context overflow (e.g. third-party models without compaction)
+      if (lastState.status === 'error' && isContextOverflowError(lastState.errorMessage) && session.sessionId) {
+        this.logger.info({ chatId }, 'Context overflow detected, retrying with fresh session');
+        this.sessionManager.resetSession(chatId);
+        lastState = { ...lastState, status: 'running', errorMessage: undefined };
+        await this.sender.updateCard(messageId, { ...lastState, responseText: '_Context limit reached, starting fresh session..._' });
+
+        const retryHandle = this.executor.startExecution({
+          prompt, cwd, sessionId: undefined, abortController, outputsDir, apiContext, model: session.model,
         });
         executionHandle.finish();
         runningTask.executionHandle = retryHandle;
@@ -784,6 +832,13 @@ export class MessageBridge {
         botName: this.config.name, chatId, userId, prompt: text,
         durationMs, costUsd: lastState.costUsd, error: lastState.errorMessage,
       });
+      this.emitActivity({
+        type: lastState.status === 'complete' ? 'task_completed' : 'task_failed',
+        botName: this.config.name, chatId, userId, prompt: text?.slice(0, 200),
+        responsePreview: lastState.responseText?.slice(0, 200),
+        costUsd: lastState.costUsd, durationMs, errorMessage: lastState.errorMessage,
+        timestamp: Date.now(),
+      });
       this.costTracker.record({ botName: this.config.name, userId, success: lastState.status === 'complete', costUsd: lastState.costUsd, durationMs });
       metrics.incCounter('metabot_tasks_total');
       metrics.incCounter('metabot_tasks_by_status', lastState.status === 'complete' ? 'success' : 'error');
@@ -801,16 +856,18 @@ export class MessageBridge {
     } catch (err: any) {
       this.logger.error({ err, chatId, userId }, 'Claude execution error');
 
-      // Auto-retry with fresh session when Claude can't find the conversation
+      // Auto-retry with fresh session when Claude can't find the conversation or context overflows
       const errMsg: string = err.message || '';
-      if (isStaleSessionError(errMsg) && session.sessionId) {
-        this.logger.info({ chatId }, 'Stale session detected in catch, retrying with fresh session');
+      if ((isStaleSessionError(errMsg) || isContextOverflowError(errMsg)) && session.sessionId) {
+        const isOverflow = isContextOverflowError(errMsg);
+        this.logger.info({ chatId, isOverflow }, isOverflow ? 'Context overflow in catch, retrying with fresh session' : 'Stale session detected in catch, retrying with fresh session');
         this.sessionManager.resetSession(chatId);
-        await this.sender.updateCard(messageId, { ...lastState, status: 'running', responseText: '_Session expired, retrying..._' });
+        const retryMsg = isOverflow ? '_Context limit reached, starting fresh session..._' : '_Session expired, retrying..._';
+        await this.sender.updateCard(messageId, { ...lastState, status: 'running', responseText: retryMsg });
 
         try {
           const retryHandle = this.executor.startExecution({
-            prompt, cwd, sessionId: undefined, abortController, outputsDir, apiContext,
+            prompt, cwd, sessionId: undefined, abortController, outputsDir, apiContext, model: session.model,
           });
           executionHandle.finish();
           runningTask.executionHandle = retryHandle;
@@ -834,6 +891,13 @@ export class MessageBridge {
             botName: this.config.name, chatId, userId, prompt: text,
             durationMs, costUsd: lastState.costUsd, error: lastState.errorMessage,
           });
+          this.emitActivity({
+            type: lastState.status === 'complete' ? 'task_completed' : 'task_failed',
+            botName: this.config.name, chatId, userId, prompt: text?.slice(0, 200),
+            responsePreview: lastState.responseText?.slice(0, 200),
+            costUsd: lastState.costUsd, durationMs, errorMessage: lastState.errorMessage,
+            timestamp: Date.now(),
+          });
           this.costTracker.record({ botName: this.config.name, userId, success: lastState.status === 'complete', costUsd: lastState.costUsd, durationMs });
           metrics.incCounter('metabot_tasks_total');
           metrics.incCounter('metabot_tasks_by_status', lastState.status === 'complete' ? 'success' : 'error');
@@ -852,6 +916,10 @@ export class MessageBridge {
       this.audit.log({
         event: 'task_error', botName: this.config.name, chatId, userId, prompt: text,
         durationMs, error: err.message || 'Unknown error',
+      });
+      this.emitActivity({
+        type: 'task_failed', botName: this.config.name, chatId, userId, prompt: text?.slice(0, 200),
+        errorMessage: err.message || 'Unknown error', durationMs, timestamp: Date.now(),
       });
       this.costTracker.record({ botName: this.config.name, userId, success: false, durationMs });
       metrics.incCounter('metabot_tasks_total');
@@ -935,7 +1003,7 @@ export class MessageBridge {
       outputsDir,
       apiContext,
       maxTurns: options.maxTurns,
-      model: options.model,
+      model: options.model ?? session.model,
       allowedTools: options.allowedTools,
     });
 
@@ -956,6 +1024,7 @@ export class MessageBridge {
     metrics.setGauge('metabot_active_tasks', this.runningTasks.size);
 
     this.audit.log({ event: 'api_task_start', botName: this.config.name, chatId, userId, prompt });
+    this.emitActivity({ type: 'task_started', botName: this.config.name, chatId, userId, prompt: prompt?.slice(0, 200), timestamp: startTime });
 
     let timedOut = false;
     let idledOut = false;
@@ -1057,16 +1126,18 @@ export class MessageBridge {
         }
       }
 
-      // Auto-retry with fresh session when Claude can't find the conversation
-      if (lastState.status === 'error' && isStaleSessionError(lastState.errorMessage) && session.sessionId) {
-        this.logger.info({ chatId }, 'API task: stale session detected, retrying with fresh session');
+      // Auto-retry with fresh session when Claude can't find the conversation or context overflows
+      if (lastState.status === 'error' && (isStaleSessionError(lastState.errorMessage) || isContextOverflowError(lastState.errorMessage)) && session.sessionId) {
+        const isOverflow = isContextOverflowError(lastState.errorMessage);
+        this.logger.info({ chatId, isOverflow }, isOverflow ? 'API task: context overflow, retrying with fresh session' : 'API task: stale session detected, retrying with fresh session');
         this.sessionManager.resetSession(chatId);
+        const retryMsg = isOverflow ? '_Context limit reached, starting fresh session..._' : '_Session expired, retrying..._';
         if (sendCards && messageId) {
-          await this.sender.updateCard(messageId, { ...lastState, status: 'running', responseText: '_Session expired, retrying..._' });
+          await this.sender.updateCard(messageId, { ...lastState, status: 'running', responseText: retryMsg });
         }
 
         const retryHandle = this.executor.startExecution({
-          prompt, cwd, sessionId: undefined, abortController, outputsDir, apiContext,
+          prompt, cwd, sessionId: undefined, abortController, outputsDir, apiContext, model: options.model ?? session.model,
         });
         executionHandle.finish();
         runningTask.executionHandle = retryHandle;
@@ -1105,6 +1176,13 @@ export class MessageBridge {
         event: 'api_task_complete', botName: this.config.name, chatId, userId, prompt,
         durationMs, costUsd: lastState.costUsd, error: lastState.errorMessage,
       });
+      this.emitActivity({
+        type: lastState.status === 'complete' ? 'task_completed' : 'task_failed',
+        botName: this.config.name, chatId, userId, prompt: prompt?.slice(0, 200),
+        responsePreview: lastState.responseText?.slice(0, 200),
+        costUsd: lastState.costUsd, durationMs, errorMessage: lastState.errorMessage,
+        timestamp: Date.now(),
+      });
       this.costTracker.record({ botName: this.config.name, userId, success: lastState.status === 'complete', costUsd: lastState.costUsd, durationMs });
       metrics.incCounter('metabot_api_tasks_total');
       metrics.observeHistogram('metabot_task_duration_seconds', durationMs / 1000);
@@ -1124,18 +1202,20 @@ export class MessageBridge {
     } catch (err: any) {
       this.logger.error({ err, chatId, userId }, 'API task execution error');
 
-      // Auto-retry with fresh session when Claude can't find the conversation
+      // Auto-retry with fresh session when Claude can't find the conversation or context overflows
       const errMsg: string = err.message || '';
-      if (isStaleSessionError(errMsg) && session.sessionId) {
-        this.logger.info({ chatId }, 'API task: stale session in catch, retrying with fresh session');
+      if ((isStaleSessionError(errMsg) || isContextOverflowError(errMsg)) && session.sessionId) {
+        const isOverflow = isContextOverflowError(errMsg);
+        this.logger.info({ chatId, isOverflow }, isOverflow ? 'API task: context overflow in catch, retrying with fresh session' : 'API task: stale session in catch, retrying with fresh session');
         this.sessionManager.resetSession(chatId);
+        const retryMsg = isOverflow ? '_Context limit reached, starting fresh session..._' : '_Session expired, retrying..._';
         if (sendCards && messageId) {
-          await this.sender.updateCard(messageId, { ...lastState, status: 'running', responseText: '_Session expired, retrying..._' });
+          await this.sender.updateCard(messageId, { ...lastState, status: 'running', responseText: retryMsg });
         }
 
         try {
           const retryHandle = this.executor.startExecution({
-            prompt, cwd, sessionId: undefined, abortController, outputsDir, apiContext,
+            prompt, cwd, sessionId: undefined, abortController, outputsDir, apiContext, model: options.model ?? session.model,
           });
           executionHandle.finish();
           runningTask.executionHandle = retryHandle;
@@ -1202,6 +1282,11 @@ export class MessageBridge {
       };
       options.onUpdate?.(catchErrorState, effectiveMessageId, true);
 
+      this.emitActivity({
+        type: 'task_failed', botName: this.config.name, chatId, userId, prompt: prompt?.slice(0, 200),
+        errorMessage: err.message || 'Unknown error', durationMs: Date.now() - startTime, timestamp: Date.now(),
+      });
+
       return {
         success: false,
         responseText: lastState.responseText,
@@ -1224,6 +1309,12 @@ export class MessageBridge {
    * sends a plain text fallback so the user at least sees the result.
    */
   private async sendFinalCard(messageId: string, state: CardState, chatId?: string): Promise<void> {
+    // Accumulate usage into session and inject cumulative cost for display
+    if (chatId && (state.status === 'complete' || state.status === 'error')) {
+      this.sessionManager.addUsage(chatId, state.totalTokens ?? 0, state.costUsd ?? 0, state.durationMs ?? 0);
+      const session = this.sessionManager.getSession(chatId);
+      state.sessionCostUsd = session.cumulativeCostUsd;
+    }
     for (let attempt = 0; attempt < FINAL_CARD_RETRIES; attempt++) {
       try {
         await this.sender.updateCard(messageId, state);
@@ -1302,10 +1393,10 @@ export class MessageBridge {
     const durationStr = durationMs >= 60_000
       ? `${(durationMs / 60_000).toFixed(1)}min`
       : `${(durationMs / 1000).toFixed(0)}s`;
-    const costStr = state.costUsd ? ` · $${state.costUsd.toFixed(2)}` : '';
+    const costStr = state.sessionCostUsd ? ` · $${state.sessionCostUsd.toFixed(2)}` : (state.costUsd ? ` · $${state.costUsd.toFixed(2)}` : '');
     const statusWord = state.status === 'complete' ? 'Done' : 'Failed';
 
-    // Model display name: strip "claude-" prefix for brevity (e.g. "opus-4-6")
+    // Model display name: strip "claude-" prefix for brevity (e.g. "opus-4-7")
     const modelStr = state.model
       ? ` · ${state.model.replace(/^claude-/, '')}`
       : '';
@@ -1356,5 +1447,10 @@ export class MessageBridge {
 export function isStaleSessionError(errorMessage?: string): boolean {
   if (!errorMessage) return false;
   return /no conversation found|conversation not found|session id|invalid session|multiple.*tool_result.*blocks|each tool_use must have a single result/i.test(errorMessage);
+}
+
+export function isContextOverflowError(errorMessage?: string): boolean {
+  if (!errorMessage) return false;
+  return /context.window.exceeds.limit|context.length.exceeded|context.too.long|max.context.length|token.limit.exceeded|maximum.context/i.test(errorMessage);
 }
 

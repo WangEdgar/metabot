@@ -41,7 +41,7 @@ Web Browser → WebSocket (/ws) → ws-server.ts → MessageBridge.executeApiTas
 - **`src/memory/memory-client.ts`** — Lightweight HTTP client for the MetaMemory server. Used by `/memory` commands (list, search, status) for quick Feishu responses without spawning Claude.
 - **`src/claude/executor.ts`** — Wraps `query()` from the Agent SDK as an async generator yielding `SDKMessage`. Configures permissionMode, allowedTools, MCP settings, session resume.
 - **`src/claude/stream-processor.ts`** — Transforms the raw SDK message stream into `CardState` objects for display. Tracks tool calls, response text, session ID, cost/duration. Also extracts image file paths and plan file paths from tool outputs.
-- **`src/feishu/doc-reader.ts`** — Reads Feishu documents (docx/wiki) and converts Feishu blocks back to Markdown. Reverse of `markdown-to-blocks.ts`. Used by the `/api/feishu/document` endpoint and the `fd` CLI.
+- **`src/feishu/doc-reader.ts`** — Reads Feishu documents (docx/wiki) and converts Feishu blocks back to Markdown. Reverse of `markdown-to-blocks.ts`. Used by the `lark-doc` skill.
 - **`src/claude/session-manager.ts`** — In-memory sessions keyed by `chatId`. Each session has a fixed working directory (from bot config) and Claude session ID. Sessions expire after 24 hours.
 - **`src/feishu/card-builder.ts`** — Builds Feishu interactive card JSON. Cards have color-coded headers (blue=thinking/running, green=complete, red=error), tool call lists, markdown response content, and stats (cost/duration). Content truncated at 28KB.
 - **`src/feishu/message-sender.ts`** — Feishu API wrapper for sending/updating cards, uploading/downloading images, sending text.
@@ -118,13 +118,7 @@ One-way sync from MetaMemory documents to a Feishu Wiki space. The folder tree i
 
 ### Feishu Document Reading
 
-Read Feishu documents (standalone docx and wiki pages) and convert them to Markdown. Available via API and CLI.
-
-**API endpoint:** `GET /api/feishu/document?url=<feishu-url>&botName=<name>` or `?docId=<id>&botName=<name>`
-
-**CLI:** `fd read <url>`, `fd read-id <docId>`, `fd info <url>` (installed at `bin/fd`)
-
-**Skill:** `feishu-doc` — teaches Claude to use the `fd` CLI when users share Feishu document URLs.
+Read Feishu documents (standalone docx and wiki pages) and convert them to Markdown. Now handled by the `lark-doc` skill via lark-cli.
 
 **Key module:** `src/feishu/doc-reader.ts` — `FeishuDocReader` class that fetches blocks via `docx.v1.documentBlock.list` and converts them to Markdown (reverse of `markdown-to-blocks.ts`).
 
@@ -147,6 +141,39 @@ Read Feishu documents (standalone docx and wiki pages) and convert them to Markd
 ### Plan Mode Display
 
 When Claude enters plan mode and writes a plan to `.claude/plans/*.md`, the plan content is automatically sent to the Feishu user as a separate card message when `ExitPlanMode` is triggered. This is handled by `StreamProcessor` tracking plan file paths and `MessageBridge.sendPlanContent()` reading and sending the file.
+
+### Skill Hub (Cross-Bot Skill Sharing)
+
+A centralized skill registry that allows bots to publish, discover, and install skills across MetaBot instances.
+
+**Architecture**: SQLite + FTS5 store (same pattern as MetaMemory/SyncStore). Skills are stored with SKILL.md content + optional `references/` tar bundle. Cross-instance discovery via PeerManager polling.
+
+**Key modules:**
+- **`src/api/skill-hub-store.ts`** — `SkillHubStore` class with SQLite backend. FTS5 full-text search across name, description, tags, and content. Methods: `publish()` (upsert, bumps version), `get()`, `list()`, `search()`, `remove()`, `getContent()`.
+- **`src/api/routes/skill-hub-routes.ts`** — REST API endpoints for skill CRUD, publish-from-bot, install, and search.
+- **`src/api/skills-installer.ts`** — `installSkillFromHub()` writes SKILL.md + extracts references tar to a bot's `.claude/skills/` directory.
+- **`src/skills/skill-hub/SKILL.md`** — Bot-facing skill for autonomous skill discovery and installation.
+
+**API endpoints:**
+- `GET /api/skills` — List all skills (local + peer)
+- `GET /api/skills/search?q=` — Full-text search
+- `GET /api/skills/:name` — Get skill details (falls back to peers)
+- `POST /api/skills` — Publish a skill directly (with skillMd in body)
+- `POST /api/skills/:name/publish-from-bot` — Publish from a bot's working directory
+- `POST /api/skills/:name/install` — Install a skill to a bot
+- `DELETE /api/skills/:name` — Remove a skill
+
+**CLI (`mb` shortcut):**
+```bash
+mb skills                                  # List all skills
+mb skills search <query>                   # Search by keyword
+mb skills get <name>                       # Get skill details
+mb skills publish <botName> <skillName>    # Publish a bot's skill
+mb skills install <skillName> <botName>    # Install to a bot
+mb skills remove <name>                    # Unpublish
+```
+
+**Cross-instance**: PeerManager fetches skills alongside bots during 30s polling. Peer skills appear in list/search results with `peerName`/`peerUrl` fields. Install from peer: `mb skills install <skill> <bot> peer:<peerName>`.
 
 ### Session Isolation
 

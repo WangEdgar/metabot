@@ -100,6 +100,7 @@ MetaBot 支持 4 种方式与你的 Agent 团队交互：
 | **Agent 总线** | Agent 通过 `mb talk` 互相对话，运行时创建/删除 Bot |
 | **定时调度器** | Cron 周期任务 + 一次性延迟任务，跨重启持久化，忙时自动重试 |
 | **飞书 Lark CLI** | 200+ 命令覆盖文档、消息、日历、任务等 11 大业务域，19 个 AI Agent Skills |
+| **Skill Hub** | 跨实例技能共享注册中心。`mb skills` 发布、发现、安装技能，FTS5 全文搜索 |
 | **Peers 联邦** | 跨实例 Bot 发现和任务路由，`mb talk alice/backend-bot` 自动路由 |
 | **语音助手** | Jarvis 模式 — AirPods 说 "Hey Siri, Jarvis" 语音控制 Agent |
 
@@ -313,12 +314,15 @@ MetaBot 以 `bypassPermissions` 模式运行 Claude Code — 无交互式确认�
 |------|------|
 | `/reset` | 清除会话 |
 | `/stop` | 中止当前任务 |
-| `/status` | 查看会话状态 |
+| `/status` | 查看会话状态（含当前模型） |
+| `/model` | 查看当前模型；`/model list` 查看可用模型；`/model <name>` 切换；`/model reset` 恢复默认 |
 | `/memory list` | 浏览知识库目录 |
 | `/memory search 关键词` | 搜索知识库 |
 | `/sync` | 同步 MetaMemory 到飞书知识库 |
 | `/metaskill ...` | 生成 Agent 团队、Agent 或 Skill |
 | `/help` | 帮助 |
+
+> **模型切换**：每个会话可独立设置模型。在模型名后加 `[1m]` 可启用 1M 上下文窗口（仅 Opus 4.7/4.6、Sonnet 4.6 支持），例如 `/model claude-opus-4-7[1m]`。OAuth/Pro-Max 登录用户 SDK 会丢弃 beta flag，`[1m]` 后缀是唯一可靠的 1M 开启方式。
 
 <details>
 <summary><strong>API 参考</strong></summary>
@@ -339,6 +343,12 @@ MetaBot 以 `bypassPermissions` 模式运行 Claude Code — 无交互式确认�
 | `GET` | `/api/stats` | 费用与使用统计 |
 | `GET` | `/api/metrics` | Prometheus 监控指标 |
 | `POST` | `/api/tts` | 文字转语音 |
+| `GET` | `/api/skills` | 列出技能（本地 + Peer） |
+| `GET` | `/api/skills/search?q=` | 全文搜索技能 |
+| `GET` | `/api/skills/:name` | 获取技能详情 |
+| `POST` | `/api/skills` | 发布技能 |
+| `POST` | `/api/skills/:name/install` | 安装技能到 Bot |
+| `DELETE` | `/api/skills/:name` | 删除技能 |
 
 </details>
 
@@ -369,6 +379,12 @@ mb stats                            # 费用和使用统计
 lark-cli docs +fetch --doc <飞书链接>
 lark-cli im +messages-send --chat-id oc_xxx --text "Hi"
 lark-cli calendar +agenda --as user
+
+# Skill Hub
+mb skills                             # 列出所有技能
+mb skills search <关键词>              # 搜索技能
+mb skills publish <bot> <skill>       # 发布 Bot 的技能
+mb skills install <skill> <bot>       # 安装技能到 Bot
 
 # 文字转语音
 mb voice "你好世界" --play

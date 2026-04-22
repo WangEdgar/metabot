@@ -8,5 +8,6 @@ export { handleRtcRoutes } from './rtc-routes.js';
 export { handleSessionRoutes } from './session-routes.js';
 export { handleWechatRoutes } from './wechat-routes.js';
 export { handleAuthRoutes } from '../../auth/routes.js';
+export { handleSkillHubRoutes } from './skill-hub-routes.js';
 export { jsonResponse, readBody, parseJsonBody } from './helpers.js';
 export type { RouteContext, RouteHandler } from './types.js';
