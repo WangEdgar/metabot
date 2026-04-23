@@ -1,14 +1,37 @@
-# MetaBot
+<div align="center">
 
-**Control Claude Code from your phone via Feishu / Telegram / WeChat — write code, manage agents, automate everything.**
+# 🤖 MetaBot
 
-[![CI](https://img.shields.io/github/actions/workflow/status/xvirobotics/metabot/ci.yml?branch=main&style=flat-square)](https://github.com/xvirobotics/metabot/actions)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](https://opensource.org/licenses/MIT)
-[![GitHub stars](https://img.shields.io/github/stars/xvirobotics/metabot?style=flat-square)](https://github.com/xvirobotics/metabot)
+### Control Claude Code or Kimi Code from your phone via Feishu / Telegram / WeChat
 
-[中文](README.md) | English | [Docs](https://xvirobotics.com/metabot/)
+*Write code · Manage agents · Automate everything*
 
-> Setting up a daily 9 AM scheduled task in Feishu — auto-search AI news, summarize Top 5, save to MetaMemory. Watch: Thinking → Running → Complete with real-time streaming.
+<p>
+  <a href="https://github.com/xvirobotics/metabot/actions"><img src="https://img.shields.io/github/actions/workflow/status/xvirobotics/metabot/ci.yml?branch=main&style=for-the-badge&label=CI&logo=github" alt="CI"></a>
+  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="License"></a>
+  <a href="https://github.com/xvirobotics/metabot"><img src="https://img.shields.io/github/stars/xvirobotics/metabot?style=for-the-badge&logo=github" alt="Stars"></a>
+  <a href="https://github.com/xvirobotics/metabot/network/members"><img src="https://img.shields.io/github/forks/xvirobotics/metabot?style=for-the-badge&logo=github" alt="Forks"></a>
+</p>
+
+<p>
+  <a href="https://github.com/anthropics/claude-code"><img src="https://img.shields.io/badge/Engine-Claude_Code-D97757?style=for-the-badge&logo=anthropic&logoColor=white" alt="Claude Code"></a>
+  <a href="https://platform.moonshot.ai"><img src="https://img.shields.io/badge/Engine-Kimi_Code-1A73E8?style=for-the-badge&logoColor=white" alt="Kimi Code"></a>
+  <img src="https://img.shields.io/badge/Subscription-Native-22C55E?style=for-the-badge&logo=key&logoColor=white" alt="Native Subscription">
+  <img src="https://img.shields.io/badge/Node.js-20+-339933?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js">
+</p>
+
+<p>
+  <a href="https://feishu.cn"><img src="https://img.shields.io/badge/Feishu_/_Lark-00D6B9?style=for-the-badge&logo=lark&logoColor=white" alt="Feishu/Lark"></a>
+  <a href="https://telegram.org"><img src="https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"></a>
+  <a href="https://ilinkai.weixin.qq.com"><img src="https://img.shields.io/badge/WeChat_ClawBot-07C160?style=for-the-badge&logo=wechat&logoColor=white" alt="WeChat"></a>
+  <img src="https://img.shields.io/badge/Web_UI-61DAFB?style=for-the-badge&logo=react&logoColor=white" alt="Web UI">
+</p>
+
+[中文](README.md) · **English** · [📚 Docs](https://xvirobotics.com/metabot/)
+
+</div>
+
+> **Claude Code** and **Kimi Code** — both first-class engines. Use either subscription natively, no API key required. Each bot picks its own engine.
 
 ![MetaBot Demo](resources/metabot-demo.gif)
 
@@ -16,14 +39,38 @@
 curl -fsSL https://raw.githubusercontent.com/xvirobotics/metabot/main/install.sh | bash
 ```
 
-The installer walks you through everything: working directory → Claude auth → IM platform → auto-start with PM2. **5 minutes to get started.**
+The installer walks you through everything: working directory → **engine choice (Claude / Kimi)** → subscription login → IM platform → auto-start with PM2. **5 minutes to get started.**
+
+---
+
+## Dual Engine: Claude Code and Kimi Code, First-Class
+
+MetaBot isn't locked to one vendor — both top AI coding agents ship with native support, and **your subscription works directly**.
+
+| | **Claude Code** (Anthropic) | **Kimi Code** (Moonshot) |
+|---|---|---|
+| **Subscription login** | ✅ `claude login` OAuth — uses your Claude Code subscription | ✅ `kimi login` — uses your Kimi subscription |
+| **API key fallback** | ✅ `ANTHROPIC_API_KEY` or third-party Anthropic-compat endpoints | ✅ Moonshot API key |
+| **Context window** | 200k (1M optional on Opus/Sonnet) | 256k (kimi-for-coding) |
+| **Tools** | Read/Write/Edit/Bash/Glob/Grep/WebSearch/MCP | Same (Kimi CLI builtin + `.claude/skills/` auto-discovery) |
+| **Autonomous mode** | `bypassPermissions` | `yoloMode` (equivalent) |
+| **Subagents** | `.claude/agents/*.md` auto-loaded | Builtin `default` / `okabe` only |
+| **Workspace doc** | `CLAUDE.md` | `AGENTS.md` (installer creates the symlink) |
+
+**One line of config** — each bot picks its engine:
+```json
+{ "name": "bulma", "engine": "kimi",   "kimi": { "thinking": true } }
+{ "name": "goku",  "engine": "claude" }
+```
+
+Run your frontend bot on Claude and your backend bot on Kimi? Totally fine. The Agent Bus lets them delegate to each other — the calling bot doesn't need to know which engine is on the other side.
 
 ---
 
 ## What You Can Build
 
-- **Code from your phone** — message Claude Code from Feishu on the subway, it fixes bugs, opens PRs, runs tests
-- **Multi-agent teams** — frontend bot, backend bot, infra bot, each in their own workspace, delegating via Agent Bus
+- **Code from your phone** — message Claude Code / Kimi Code from Feishu on the subway, it fixes bugs, opens PRs, runs tests
+- **Multi-agent teams** — frontend bot, backend bot, infra bot, each in their own workspace (even their own engine), delegating via Agent Bus
 - **Self-growing knowledge** — agents save what they learn to MetaMemory, the organization gets smarter daily
 - **Automated pipelines** — "Search AI news every morning at 9am, summarize top 5, save to archive" — one sentence
 - **Voice assistant (Jarvis mode)** — "Hey Siri, Jarvis" from AirPods, hands-free voice control of any agent
@@ -31,14 +78,16 @@ The installer walks you through everything: working directory → Claude auth �
 
 ## Why MetaBot
 
-| | MetaBot | Claude Code (terminal) | Dify / Coze |
+| | MetaBot | Claude Code / Kimi Code (terminal) | Dify / Coze |
 |---|---|---|---|
 | **Mobile access** | Feishu/TG/WeChat anywhere | Terminal only | Yes, but can't run code |
-| **Code capabilities** | Full Claude Code (Read/Write/Edit/Bash/MCP) | Full | None, API calls only |
+| **Engine choice** | Claude Code ✕ Kimi Code dual-engine | One at a time | None, API calls only |
+| **Subscription login** | Both native subscriptions work directly | One at a time | Subscriptions not supported |
+| **Code capabilities** | Full Agent SDK (Read/Write/Edit/Bash/MCP) | Full | None |
 | **Multi-agent** | Agent Bus + task delegation + runtime creation | Single session | Yes, but closed ecosystem |
 | **Shared memory** | MetaMemory with FTS + auto-sync to Wiki | None | None |
 | **Scheduling** | Cron jobs, persisted across restarts | None | Yes |
-| **Autonomous** | bypassPermissions, fully automated | Requires human approval | Limited to workflows |
+| **Autonomous** | bypassPermissions / yoloMode, fully automated | Requires human approval | Limited to workflows |
 | **Open source** | MIT, fully controllable | CLI is open source | Closed-source SaaS |
 
 ## Multi-Platform Access
@@ -46,13 +95,16 @@ The installer walks you through everything: working directory → Claude auth �
 ![MetaBot Architecture](resources/metabot.png)
 
 ```
-Feishu/TG/WeChat → IM Bridge → Claude Code Agent SDK → Streaming card updates
+Feishu/TG/WeChat → IM Bridge → Engine Router ──┬─→ Claude Code Agent SDK
+                                                └─→ Kimi Agent SDK (@moonshot-ai/kimi-agent-sdk)
                                     ↕
                          MetaMemory (shared knowledge)
-                         MetaSkill (agent factory)
+                         MetaSkill (agent factory, emits CLAUDE.md + AGENTS.md)
                          Scheduler (cron tasks)
-                         Agent Bus (cross-bot comms)
+                         Agent Bus (cross-bot comms, engine-agnostic)
 ```
+
+The engine layer is abstracted — Kimi's event stream is translated into Claude-shaped `SDKMessage` objects, so streaming cards, tool-call tracking, MetaMemory/Scheduler/Agent Bus behave identically regardless of engine.
 
 | Client | Use Case | Key Features |
 |--------|----------|-------------|
@@ -89,7 +141,7 @@ Full-featured browser-based chat interface. Access at `https://your-server/web/`
 
 | Component | Description |
 |-----------|-------------|
-| **Claude Code Kernel** | Every bot is a full Claude Code instance — Read/Write/Edit/Bash/Glob/Grep/WebSearch/MCP, `bypassPermissions` for autonomous operation |
+| **Dual Engine Kernel** | Each bot independently chooses Claude Code or Kimi Code — full tool stack (Read/Write/Edit/Bash/Glob/Grep/WebSearch/MCP) in autonomous mode |
 | **MetaSkill** | Agent factory. `/metaskill` generates a complete `.claude/` agent team (orchestrator + specialists + reviewer) |
 | **MetaMemory** | Three-layer memory system (short/mid/long term), SQLite knowledge store + FTS5 full-text search, Web UI, auto-syncs to Feishu Wiki |
 | **IM Bridge** | Chat with any agent from Feishu, Telegram, or WeChat (including mobile). Streaming cards + tool call tracking |
