@@ -196,15 +196,15 @@ export interface AppStore {
 
 export const useStore = create<AppStore>((set, get) => ({
   /* ---- Auth ---- */
-  token: localStorage.getItem('metabot:token'),
+  token: localStorage.getItem('apiToken'),
 
   login(token: string) {
-    localStorage.setItem('metabot:token', token);
+    localStorage.setItem('apiToken', token);
     set({ token });
   },
 
   logout() {
-    localStorage.removeItem('metabot:token');
+    localStorage.removeItem('apiToken');
     set({ token: null, connected: false, bots: [], activeBotName: null });
   },
 

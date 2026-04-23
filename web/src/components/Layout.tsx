@@ -670,11 +670,13 @@ export function Layout({ children }: LayoutProps) {
 
         {/* ── Content area ── */}
         {activeView === 'chat' && !mobileShowChat ? (
-          <div className={s.mobileChatList}>{botList}</div>
+          <div key="mobile-chat-list" className={s.mobileChatList}>{botList}</div>
         ) : (
-          <main className={s.mobileMain}>
+          <main key="mobile-main-content" className={s.mobileMain}>
             {/* Avoid flashing stale children while route transitions */}
-            {routeMatchesView(location.pathname, activeView) ? children : null}
+            {routeMatchesView(location.pathname, activeView) ? (
+              <div key={`content-${activeView}`}>{children}</div>
+            ) : null}
           </main>
         )}
 
@@ -785,7 +787,7 @@ export function Layout({ children }: LayoutProps) {
       </aside>
 
       {/* ═══ Main content ═══ */}
-      <main className={s.main}>{children}</main>
+      <main className={s.main} key={`main-${activeView}`}>{children}</main>
 
       {/* Group create dialog */}
       {showGroupDialog && (

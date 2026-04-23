@@ -40,14 +40,20 @@ export function useWebSocket() {
   const reconnectAttempt = useRef(0);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mountedRef = useRef(true);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const cleanup = useCallback(() => {
     if (heartbeatRef.current) clearInterval(heartbeatRef.current);
     if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
     if (wsRef.current) {
       wsRef.current.onopen = null;
       wsRef.current.onclose = null;
-      wsRef.current.onmessage = null;
+      // Set to no-op function instead of null to ignore any pending messages
+      wsRef.current.onmessage = () => {};
       wsRef.current.onerror = null;
       wsRef.current.close();
       wsRef.current = null;
@@ -57,6 +63,10 @@ export function useWebSocket() {
   const connect = useCallback(() => {
     if (!token || !mountedRef.current) return;
     cleanup();
+
+    // Create new abort controller for this connection
+    abortControllerRef.current = new AbortController();
+    const abortSignal = abortControllerRef.current.signal;
 
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const url = `${proto}://${location.host}/ws?token=${encodeURIComponent(token)}`;
@@ -88,17 +98,28 @@ export function useWebSocket() {
     };
 
     ws.onmessage = (event) => {
+      // Double-check mounted state before processing any message
       if (!mountedRef.current) return;
+      // Check if connection was aborted
+      if (abortControllerRef.current?.signal.aborted) return;
       // Binary frames are not expected from server (all ASR results come as JSON)
       if (typeof event.data !== 'string') return;
       try {
         const msg = JSON.parse(event.data) as WSIncomingMessage;
+        // Check mounted state again before processing
+        if (!mountedRef.current) return;
         switch (msg.type) {
           case 'connected':
-            setBots(msg.bots);
-            // Request server-side sessions for each bot to restore history
-            for (const bot of msg.bots) {
-              ws.send(JSON.stringify({ type: 'list_sessions', botName: bot.name }));
+            try {
+              setBots(msg.bots);
+              // Request server-side sessions for each bot to restore history
+              for (const bot of msg.bots) {
+                if (ws.readyState === WebSocket.OPEN) {
+                  ws.send(JSON.stringify({ type: 'list_sessions', botName: bot.name }));
+                }
+              }
+            } catch (err) {
+              console.error('Error processing connected message:', err);
             }
             break;
 
@@ -112,30 +133,35 @@ export function useWebSocket() {
 
           case 'state':
           case 'complete': {
-            if (msg.groupId) {
-              // Inter-bot message in a group chat — find the session by groupId
-              const store = useStore.getState();
-              const groupSession = Array.from(store.sessions.values()).find(
-                (s) => s.groupId === msg.groupId,
-              );
-              if (groupSession) {
-                const existingMsg = groupSession.messages.find((m) => m.id === msg.messageId);
-                if (!existingMsg) {
-                  // Create a new assistant message for this inter-bot response
-                  addMessage(groupSession.id, {
-                    id: msg.messageId,
-                    type: 'assistant',
-                    text: '',
-                    state: msg.state,
-                    timestamp: Date.now(),
-                    botName: msg.botName,
-                  });
-                } else {
-                  updateMessageState(groupSession.id, msg.messageId, msg.state, msg.botName);
+            try {
+              if (!mountedRef.current) return;
+              if (msg.groupId) {
+                // Inter-bot message in a group chat — find the session by groupId
+                const store = useStore.getState();
+                const groupSession = Array.from(store.sessions.values()).find(
+                  (s) => s.groupId === msg.groupId,
+                );
+                if (groupSession) {
+                  const existingMsg = groupSession.messages.find((m) => m.id === msg.messageId);
+                  if (!existingMsg) {
+                    // Create a new assistant message for this inter-bot response
+                    addMessage(groupSession.id, {
+                      id: msg.messageId,
+                      type: 'assistant',
+                      text: '',
+                      state: msg.state,
+                      timestamp: Date.now(),
+                      botName: msg.botName,
+                    });
+                  } else {
+                    updateMessageState(groupSession.id, msg.messageId, msg.state, msg.botName);
+                  }
                 }
+              } else {
+                updateMessageState(msg.chatId, msg.messageId, msg.state, msg.botName);
               }
-            } else {
-              updateMessageState(msg.chatId, msg.messageId, msg.state, msg.botName);
+            } catch (err) {
+              console.error('Error processing state/complete message:', err);
             }
             // Desktop notification when task completes while tab is unfocused
             if (msg.type === 'complete' && msg.state.status === 'complete') {
@@ -145,62 +171,72 @@ export function useWebSocket() {
           }
 
           case 'text_delta': {
-            // Handle incremental text updates
-            const store = useStore.getState();
-            const session = Array.from(store.sessions.values()).find(
-              (s) => s.id === msg.chatId || (msg.groupId && s.groupId === msg.groupId)
-            );
-            if (session) {
-              const assistantMsg = session.messages.find(
-                (m) => m.id === msg.messageId && m.type === 'assistant'
+            try {
+              if (!mountedRef.current) return;
+              // Handle incremental text updates
+              const store = useStore.getState();
+              const session = Array.from(store.sessions.values()).find(
+                (s) => s.id === msg.chatId || (msg.groupId && s.groupId === msg.groupId)
               );
-              if (assistantMsg) {
-                // Update the message with incremental text
-                const currentState = assistantMsg.state || {
-                  status: 'running',
-                  userPrompt: '',
-                  responseText: '',
-                  toolCalls: [],
-                };
-                updateMessageState(session.id, msg.messageId, {
-                  ...currentState,
-                  responseText: currentState.responseText + msg.delta,
-                  status: 'running',
-                }, msg.botName);
+              if (session) {
+                const assistantMsg = session.messages.find(
+                  (m) => m.id === msg.messageId && m.type === 'assistant'
+                );
+                if (assistantMsg) {
+                  // Update the message with incremental text
+                  const currentState = assistantMsg.state || {
+                    status: 'running',
+                    userPrompt: '',
+                    responseText: '',
+                    toolCalls: [],
+                  };
+                  updateMessageState(session.id, msg.messageId, {
+                    ...currentState,
+                    responseText: currentState.responseText + msg.delta,
+                    status: 'running',
+                  }, msg.botName);
+                }
               }
+            } catch (err) {
+              console.error('Error processing text_delta message:', err);
             }
             break;
           }
 
           case 'tool_started': {
-            // Handle tool started event
-            const store = useStore.getState();
-            const session = Array.from(store.sessions.values()).find(
-              (s) => s.id === msg.chatId || (msg.groupId && s.groupId === msg.groupId)
-            );
-            if (session) {
-              const assistantMsg = session.messages.find(
-                (m) => m.id === msg.messageId && m.type === 'assistant'
+            try {
+              if (!mountedRef.current) return;
+              // Handle tool started event
+              const store = useStore.getState();
+              const session = Array.from(store.sessions.values()).find(
+                (s) => s.id === msg.chatId || (msg.groupId && s.groupId === msg.groupId)
               );
-              if (assistantMsg) {
-                const currentState = assistantMsg.state || {
-                  status: 'running',
-                  userPrompt: '',
-                  responseText: '',
-                  toolCalls: [],
-                };
-                // Add new tool call
-                const newToolCall = {
-                  name: msg.toolName,
-                  detail: msg.detail || '',
-                  status: 'running' as const,
-                };
-                updateMessageState(session.id, msg.messageId, {
-                  ...currentState,
-                  toolCalls: [...currentState.toolCalls, newToolCall],
-                  status: 'running',
-                }, msg.botName);
+              if (session) {
+                const assistantMsg = session.messages.find(
+                  (m) => m.id === msg.messageId && m.type === 'assistant'
+                );
+                if (assistantMsg) {
+                  const currentState = assistantMsg.state || {
+                    status: 'running',
+                    userPrompt: '',
+                    responseText: '',
+                    toolCalls: [],
+                  };
+                  // Add new tool call
+                  const newToolCall = {
+                    name: msg.toolName,
+                    detail: msg.detail || '',
+                    status: 'running' as const,
+                  };
+                  updateMessageState(session.id, msg.messageId, {
+                    ...currentState,
+                    toolCalls: [...currentState.toolCalls, newToolCall],
+                    status: 'running',
+                  }, msg.botName);
+                }
               }
+            } catch (err) {
+              console.error('Error processing tool_started message:', err);
             }
             break;
           }

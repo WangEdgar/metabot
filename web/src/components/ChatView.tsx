@@ -103,10 +103,17 @@ export function ChatView() {
   const [rtcAvailable, setRtcAvailable] = useState(false);
   useEffect(() => {
     if (!token) return;
-    fetch('/api/rtc/config', { headers: { Authorization: `Bearer ${token}` } })
+    const abortController = new AbortController();
+    fetch('/api/rtc/config', {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: abortController.signal
+    })
       .then((r) => r.json())
       .then((d) => setRtcAvailable(d.configured === true))
-      .catch(() => setRtcAvailable(false));
+      .catch((err) => {
+        if (err.name !== 'AbortError') setRtcAvailable(false);
+      });
+    return () => abortController.abort();
   }, [token]);
 
   // ── HTTP Call mode (fallback) ──

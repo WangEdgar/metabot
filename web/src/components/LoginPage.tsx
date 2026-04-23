@@ -21,7 +21,7 @@ export function LoginPage() {
 
     // Try validating the token against the API
     try {
-      const res = await fetch('/api/status', {
+      const res = await fetch('/api/health', {
         headers: { Authorization: `Bearer ${t}` },
       });
       if (res.ok) {
@@ -30,7 +30,7 @@ export function LoginPage() {
       } else if (res.status === 401 || res.status === 403) {
         setError('无效的 Token，请检查后重试。');
       } else {
-        // Server might not have /api/status — just accept the token
+        // Server returned non-401/403 error — just accept the token
         login(t);
       }
     } catch {
