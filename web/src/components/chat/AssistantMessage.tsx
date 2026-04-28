@@ -159,6 +159,7 @@ export function AssistantMessageView({ msg, onAnswer, onPreview }: AssistantMess
       {state.responseText && (
         <div className={styles.responseContent}>
           <ReactMarkdown
+            key={`md-${state.responseText.length}`}
             remarkPlugins={[remarkGfm]}
             rehypePlugins={[rehypeHighlight]}
             components={markdownComponents as unknown as Record<string, () => ReactNode>}

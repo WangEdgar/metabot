@@ -83,7 +83,7 @@ export class KimiExecutor {
         'abort',
         () => {
           this.logger.info({ sessionId: session.sessionId }, 'Kimi turn aborted via signal');
-          turn.interrupt().catch((err) => this.logger.warn({ err }, 'turn.interrupt() rejected'));
+          turn.interrupt().catch((err: any) => this.logger.warn({ err }, 'turn.interrupt() rejected'));
         },
         { once: true },
       );

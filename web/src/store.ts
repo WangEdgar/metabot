@@ -31,6 +31,8 @@ export interface BotStatus {
   specialties?: string[];
   icon?: string;
   platform: string;
+  engine?: 'claude' | 'kimi' | 'codex';
+  model?: string;
   workingDirectory: string;
   status: 'idle' | 'busy' | 'error';
   currentTask?: {
@@ -343,7 +345,7 @@ export const useStore = create<AppStore>((set, get) => ({
       const messages = session.messages.map((m) => {
         if (m.type === 'assistant' && m.state && (m.state.status === 'thinking' || m.state.status === 'running')) {
           changed = true;
-          return { ...m, state: { ...m.state, status: 'error' as const, errorMessage: 'Connection lost' } };
+          return { ...m, state: { ...m.state, status: 'error' as const, errorMessage: 'Connection interrupted — reconnecting...' } };
         }
         return m;
       });

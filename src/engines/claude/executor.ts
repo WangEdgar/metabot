@@ -22,13 +22,31 @@ function resolveClaudePath(): string {
   }
 }
 
-const CLAUDE_EXECUTABLE = resolveClaudePath();
+/** Resolve the Claude Code binary path for the SDK to spawn directly.
+ *  Returns the native executable path (claude.exe on Windows), not the
+ *  Node.js entry point (cli-node.js), because cli-node.js hangs during
+ *  initialization when run via Node.js (the native binary works correctly).
+ *  Uses path.resolve() to normalize path separators (e.g. forward slashes
+ *  to backslashes on Windows, or vice versa) for robustness. */
+function resolveClaudeEntryPoint(): string {
+  const raw = process.env.CLAUDE_EXECUTABLE_PATH || resolveClaudePath();
+  return path.resolve(raw);
+}
+
+const CLAUDE_ENTRY_POINT = resolveClaudeEntryPoint();
 
 /**
  * Env var prefixes to always strip from the inherited process environment.
  * CLAUDE*: prevents "nested session" errors from the SDK.
  */
 const ALWAYS_FILTERED_PREFIXES = ['CLAUDE'];
+
+/**
+ * CLAUDE_* env vars that must NOT be filtered because the child process
+ * needs them to function (e.g. CLAUDE_CODE_GIT_BASH_PATH is required for
+ * Claude Code to spawn tools on Windows).
+ */
+const FILTER_EXCEPTIONS = new Set(['CLAUDE_CODE_GIT_BASH_PATH']);
 
 /**
  * Auth-related env vars that are only filtered when an explicit API key
@@ -53,31 +71,57 @@ function hasCredentialsFile(): boolean {
 /**
  * Create a custom spawn function for cross-platform compatibility.
  * - Uses process.execPath (current Node binary) to avoid PATH issues on Windows.
- * - Always filters CLAUDE* env vars to prevent nested session errors.
+ * - Filters CLAUDE* env vars to prevent nested session errors, but preserves
+ *   essential vars like CLAUDE_CODE_GIT_BASH_PATH via FILTER_EXCEPTIONS.
  * - Filters ANTHROPIC auth env vars only when an explicit API key is provided
  *   or credentials.json exists (so env-var-only users can still authenticate).
  * - Merges process.env so child inherits system PATH, TEMP, etc.
  * - Optionally injects an explicit ANTHROPIC_API_KEY from bots.json config.
  */
 function createSpawnFn(explicitApiKey?: string): (options: SpawnOptions) => SpawnedProcess {
-  // Decide once whether to filter auth env vars
-  const filterAuthVars = !!(explicitApiKey || hasCredentialsFile());
+  // Only filter auth env vars when we have an explicit apiKey to inject back.
+  // When the bot relies on env vars (no apiKey in config), stripping ANTHROPIC_API_KEY
+  // leaves the child process with no credentials — even when credentials.json exists,
+  // because ANTHROPIC_BASE_URL may point to a custom proxy (e.g. DeepSeek) that
+  // doesn't work with OAuth credentials.
+  const filterAuthVars = !!explicitApiKey;
+  console.error('[ClaudeExecutor] createSpawnFn called', { explicitApiKey: !!explicitApiKey, filterAuthVars });
 
   return (options: SpawnOptions): SpawnedProcess => {
-    const nodePath = process.execPath;
+    // Use options.command directly (the SDK resolves it: native binaries like
+    // claude.exe are used as-is; JS entry points are prefixed with 'node').
+    // Previously we forced process.execPath regardless, but cli-node.js (the
+    // JS entry point) hangs during init when run via Node.js, so we now point
+    // pathToClaudeCodeExecutable at claude.exe and spawn it directly.
+    const command = options.command;
 
     // Merge provided env with process.env for a complete environment
     const baseEnv = options.env && Object.keys(options.env).length > 0
       ? { ...process.env, ...options.env }
       : { ...process.env };
 
-    // Filter out env vars that interfere with auth or cause nested session errors
+    // Filter out env vars that interfere with auth or cause nested session errors.
+    // Exception vars (FILTER_EXCEPTIONS) are preserved even when they match a prefix,
+    // since the child process needs them to function (e.g. CLAUDE_CODE_GIT_BASH_PATH).
     const env: Record<string, string> = {};
     for (const [key, value] of Object.entries(baseEnv)) {
       if (value === undefined) continue;
-      if (ALWAYS_FILTERED_PREFIXES.some(p => key.startsWith(p))) continue;
+      if (ALWAYS_FILTERED_PREFIXES.some(p => key.startsWith(p)) && !FILTER_EXCEPTIONS.has(key)) continue;
       if (filterAuthVars && AUTH_ENV_VARS.some(v => key.startsWith(v))) continue;
       env[key] = value;
+    }
+
+    // Add Git Bash directory to PATH for Windows compatibility
+    const gitBashPath = baseEnv.CLAUDE_CODE_GIT_BASH_PATH;
+    if (gitBashPath) {
+      const gitBinDir = gitBashPath.replace(/\\bash\.exe$/i, '').replace(/bash\.exe$/i, '');
+      if (gitBinDir && gitBinDir !== gitBashPath) {
+        const pathSep = isWindows ? ';' : ':';
+        const currentPath = env.PATH || env.Path || baseEnv.PATH || baseEnv.Path || '';
+        if (!currentPath.includes(gitBinDir)) {
+          env.PATH = `${gitBinDir}${pathSep}${currentPath}`;
+        }
+      }
     }
 
     // Inject explicit API key from bots.json (after filtering, so it takes effect)
@@ -85,11 +129,26 @@ function createSpawnFn(explicitApiKey?: string): (options: SpawnOptions) => Spaw
       env.ANTHROPIC_API_KEY = explicitApiKey;
     }
 
-    const child = spawn(nodePath, options.args, {
+    // Debug logging
+    console.error('[ClaudeExecutor] Environment keys:', Object.keys(env).filter(k => k.includes('ANTHROPIC') || k.includes('CLAUDE') || k.includes('PATH') || k.includes('GIT')).join(', '));
+    console.error('[ClaudeExecutor] ANTHROPIC_API_KEY present:', 'ANTHROPIC_API_KEY' in env);
+    console.error('[ClaudeExecutor] ANTHROPIC_BASE_URL present:', 'ANTHROPIC_BASE_URL' in env);
+    console.error('[ClaudeExecutor] CLAUDE_CODE_GIT_BASH_PATH present:', 'CLAUDE_CODE_GIT_BASH_PATH' in env);
+    console.error('[ClaudeExecutor] Spawning:', { command, args: options.args });
+
+    const child = spawn(command, options.args, {
       cwd: options.cwd,
       env,
       signal: options.signal,
       stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    // Capture stderr for debugging
+    child.stderr.on('data', (data) => {
+      console.error('[ClaudeExecutor child stderr]', data.toString());
+    });
+    child.on('exit', (code, signal) => {
+      console.error('[ClaudeExecutor child exit]', { code, signal });
     });
 
     return child as unknown as SpawnedProcess;
@@ -179,7 +238,9 @@ export class ClaudeExecutor {
   constructor(
     private config: BotConfigBase,
     private logger: Logger,
-  ) {}
+  ) {
+    console.error('[ClaudeExecutor] constructor called', { botName: config.name, apiKey: !!config.claude.apiKey });
+  }
 
   private buildQueryOptions(cwd: string, sessionId: string | undefined, abortController: AbortController, outputsDir?: string, apiContext?: ApiContext): Record<string, unknown> {
     const queryOptions: Record<string, unknown> = {
@@ -194,8 +255,7 @@ export class ClaudeExecutor {
       // process.execPath to avoid PATH issues on Windows; fileURLToPath converts
       // file:// URLs to native paths for the SDK CLI entrypoint.
       spawnClaudeCodeProcess: createSpawnFn(this.config.claude.apiKey),
-      executableArgs: [path.join(path.dirname(fileURLToPath(import.meta.resolve('@anthropic-ai/claude-agent-sdk'))), 'cli.js')],
-      pathToClaudeCodeExecutable: CLAUDE_EXECUTABLE,
+      pathToClaudeCodeExecutable: CLAUDE_ENTRY_POINT,
     };
 
     // Build system prompt appendix from sections

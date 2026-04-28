@@ -77,7 +77,7 @@ const MIME_TYPES: Record<string, string> = {
   '.map': 'application/json',
 };
 
-const HEARTBEAT_INTERVAL_MS = 30_000;
+const HEARTBEAT_INTERVAL_MS = 60_000;
 
 // Cache last known state per chatId+messageId for reconnection recovery.
 // Entries expire after 10 minutes.

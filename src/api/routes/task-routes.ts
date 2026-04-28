@@ -36,7 +36,7 @@ export async function handleTaskRoutes(
   }
 
   // POST /api/talk (primary) + POST /api/tasks (deprecated alias)
-  if (method === 'POST' && (url === '/api/talk' || url === '/api/tasks')) {
+  if (method === 'POST' && (url.startsWith('/api/talk') || url.startsWith('/api/tasks'))) {
     const body = await parseJsonBody(req);
     const rawBotName = body.botName as string;
     const chatId = body.chatId as string;

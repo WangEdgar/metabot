@@ -246,6 +246,14 @@ export function startApiServer(options: ApiServerOptions): http.Server {
       const recorded = activityStore.record(event);
       ws.handle?.broadcastAll({ type: 'activity_event', event: recorded });
     };
+    // Wire card update broadcast so non-WebSocket conversations (WeChat, Feishu) sync to Web UI
+    bot.bridge.onCardUpdate = (chatId, state, messageId, final) => {
+      if (final) {
+        ws.handle?.broadcastAll({ type: 'complete', chatId, messageId, state, botName: bot.name });
+      } else {
+        ws.handle?.broadcastAll({ type: 'state', chatId, messageId, state, botName: bot.name });
+      }
+    };
   }
 
   server.listen(port, host, () => {

@@ -113,6 +113,8 @@ export class MessageBridge {
   private pendingBatches = new Map<string, PendingBatch>(); // media debounce batches
   /** Callback for activity lifecycle events (task started/completed/failed). */
   onActivityEvent?: (event: ActivityEventData) => void;
+  /** Callback for card state updates (streaming). Fires alongside sender.updateCard(). Used to sync state to WebSocket clients. */
+  onCardUpdate?: (chatId: string, state: CardState, messageId: string, final: boolean) => void;
 
   constructor(
     private config: BotConfigBase,
@@ -144,6 +146,11 @@ export class MessageBridge {
   /** Emit an activity event if a listener is registered. */
   private emitActivity(event: ActivityEventData): void {
     try { this.onActivityEvent?.(event); } catch { /* ignore */ }
+  }
+
+  /** Emit a card state update to the onCardUpdate listener (e.g. for WebSocket broadcast). */
+  private emitCardUpdate(chatId: string, state: CardState, messageId: string, final: boolean): void {
+    try { this.onCardUpdate?.(chatId, state, messageId, final); } catch { /* ignore */ }
   }
 
   /**
@@ -665,6 +672,9 @@ export class MessageBridge {
     };
 
     const messageId = await this.sender.sendCard(chatId, initialState);
+    if (messageId) {
+      this.emitCardUpdate(chatId, initialState, messageId, false);
+    }
 
     if (!messageId) {
       this.logger.error('Failed to send initial card, aborting');
@@ -766,14 +776,16 @@ export class MessageBridge {
           const progress = pending.questions.length > 1
             ? ` (${runningTask.currentQuestionIndex + 1}/${pending.questions.length})`
             : '';
-          await this.sender.updateCard(messageId, {
+          const questionState = {
             ...state,
             pendingQuestion: displayQuestion,
             // Append progress indicator to response if multi-question
             responseText: progress
               ? (state.responseText || '') + (state.responseText ? '\n\n' : '') + `_Question${progress}_`
               : state.responseText,
-          });
+          };
+          await this.sender.updateCard(messageId, questionState);
+          this.emitCardUpdate(chatId, questionState, messageId, false);
 
           // Set/reset timeout for auto-answer
           if (runningTask.questionTimeoutId) {
@@ -813,6 +825,7 @@ export class MessageBridge {
           rateLimiter.schedule(() => {
             if (!abortController.signal.aborted) {
               this.sender.updateCard(messageId, state);
+              this.emitCardUpdate(chatId, state, messageId, false);
             }
           });
         }
@@ -843,7 +856,9 @@ export class MessageBridge {
         this.logger.info({ chatId }, 'Stale session detected, retrying with fresh session');
         this.sessionManager.resetSession(chatId);
         lastState = { ...lastState, status: 'running', errorMessage: undefined };
-        await this.sender.updateCard(messageId, { ...lastState, responseText: '_Session expired, retrying..._' });
+        const retryMsgState = { ...lastState, responseText: '_Session expired, retrying..._' };
+        await this.sender.updateCard(messageId, retryMsgState);
+        this.emitCardUpdate(chatId, retryMsgState, messageId, false);
 
         // Retry execution without sessionId
         const retryHandle = this.executorForChat(chatId).startExecution({
@@ -860,7 +875,10 @@ export class MessageBridge {
           const newSid = processor.getSessionId();
           if (newSid) this.sessionManager.setSessionId(chatId, newSid);
           if (state.status === 'complete' || state.status === 'error') break;
-          rateLimiter.schedule(() => { this.sender.updateCard(messageId, state); });
+          rateLimiter.schedule(() => {
+            this.sender.updateCard(messageId, state);
+            this.emitCardUpdate(chatId, state, messageId, false);
+          });
         }
         await rateLimiter.cancelAndWait();
       }
@@ -870,7 +888,9 @@ export class MessageBridge {
         this.logger.info({ chatId }, 'Context overflow detected, retrying with fresh session');
         this.sessionManager.resetSession(chatId);
         lastState = { ...lastState, status: 'running', errorMessage: undefined };
-        await this.sender.updateCard(messageId, { ...lastState, responseText: '_Context limit reached, starting fresh session..._' });
+        const overflowState = { ...lastState, responseText: '_Context limit reached, starting fresh session..._' };
+        await this.sender.updateCard(messageId, overflowState);
+        this.emitCardUpdate(chatId, overflowState, messageId, false);
 
         const retryHandle = this.executorForChat(chatId).startExecution({
           prompt, cwd, sessionId: undefined, abortController, outputsDir, apiContext, model: session.model,
@@ -886,12 +906,16 @@ export class MessageBridge {
           const newSid = processor.getSessionId();
           if (newSid) this.sessionManager.setSessionId(chatId, newSid);
           if (state.status === 'complete' || state.status === 'error') break;
-          rateLimiter.schedule(() => { this.sender.updateCard(messageId, state); });
+          rateLimiter.schedule(() => {
+            this.sender.updateCard(messageId, state);
+            this.emitCardUpdate(chatId, state, messageId, false);
+          });
         }
         await rateLimiter.cancelAndWait();
       }
 
       await this.sendFinalCard(messageId, lastState, chatId);
+      this.emitCardUpdate(chatId, lastState, messageId, true);
 
       // Audit + cost tracking
       const durationMs = Date.now() - startTime;
@@ -935,7 +959,9 @@ export class MessageBridge {
         this.logger.info({ chatId, isOverflow }, isOverflow ? 'Context overflow in catch, retrying with fresh session' : 'Stale session detected in catch, retrying with fresh session');
         this.sessionManager.resetSession(chatId);
         const retryMsg = isOverflow ? '_Context limit reached, starting fresh session..._' : '_Session expired, retrying..._';
-        await this.sender.updateCard(messageId, { ...lastState, status: 'running', responseText: retryMsg });
+        const catchRetryState: CardState = { ...lastState, status: 'running', responseText: retryMsg };
+        await this.sender.updateCard(messageId, catchRetryState);
+        this.emitCardUpdate(chatId, catchRetryState, messageId, false);
 
         try {
           const retryHandle = this.executorForChat(chatId).startExecution({
@@ -952,10 +978,14 @@ export class MessageBridge {
             const newSid = processor.getSessionId();
             if (newSid) this.sessionManager.setSessionId(chatId, newSid);
             if (state.status === 'complete' || state.status === 'error') break;
-            rateLimiter.schedule(() => { this.sender.updateCard(messageId, state); });
+            rateLimiter.schedule(() => {
+              this.sender.updateCard(messageId, state);
+              this.emitCardUpdate(chatId, state, messageId, false);
+            });
           }
           await rateLimiter.cancelAndWait();
           await this.sendFinalCard(messageId, lastState, chatId);
+          this.emitCardUpdate(chatId, lastState, messageId, true);
 
           const durationMs = Date.now() - startTime;
           this.audit.log({
@@ -1006,6 +1036,7 @@ export class MessageBridge {
       };
       await rateLimiter.cancelAndWait();
       await this.sendFinalCard(messageId, errorState, chatId);
+      this.emitCardUpdate(chatId, errorState, messageId, true);
     } finally {
       clearTimeout(timeoutId);
       if (idleTimerId) clearTimeout(idleTimerId);
@@ -1391,18 +1422,11 @@ export class MessageBridge {
       state.sessionCostUsd = session.cumulativeCostUsd;
     }
     for (let attempt = 0; attempt < FINAL_CARD_RETRIES; attempt++) {
-      try {
-        await this.sender.updateCard(messageId, state);
-        if (attempt > 0) {
-          await new Promise((r) => setTimeout(r, FINAL_CARD_BASE_DELAY_MS));
-          await this.sender.updateCard(messageId, state);
-        }
-        return;
-      } catch {
-        const delay = FINAL_CARD_BASE_DELAY_MS * Math.pow(2, attempt);
-        this.logger.warn({ attempt, delay, messageId }, 'Final card update failed, retrying');
-        await new Promise((r) => setTimeout(r, delay));
-      }
+      const ok = await this.sender.updateCard(messageId, state);
+      if (ok) return;
+      const delay = FINAL_CARD_BASE_DELAY_MS * Math.pow(2, attempt);
+      this.logger.warn({ attempt, delay, messageId }, 'Final card update failed, retrying');
+      await new Promise((r) => setTimeout(r, delay));
     }
     if (chatId) {
       this.logger.error({ messageId, chatId }, 'All final card retries failed, sending text fallback');
