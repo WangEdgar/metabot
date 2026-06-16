@@ -112,7 +112,24 @@ async function pollLoop(
         break;
       }
 
-      logger.error({ err, backoffMs }, 'WeChat polling error, retrying...');
+      // Transient network errors (ECONNRESET, TLS handshake failure, etc.)
+      // are normal during long-polling — the retry loop handles them automatically.
+      const isTransient = !err?.message ||
+        err.message.includes('ECONNRESET') ||
+        err.message.includes('ECONNREFUSED') ||
+        err.message.includes('ETIMEDOUT') ||
+        err.message.includes('ENOTFOUND') ||
+        err.message.includes('TLS') ||
+        err.message.includes('tls') ||
+        err.message.includes('Client network socket disconnected') ||
+        err.message.includes('fetch failed');
+
+      if (isTransient) {
+        logger.warn({ err, backoffMs }, 'WeChat long-poll connection lost, retrying...');
+      } else {
+        logger.error({ err, backoffMs }, 'WeChat polling error, retrying...');
+      }
+
       await sleep(backoffMs);
       backoffMs = Math.min(backoffMs * 2, maxBackoff);
     }

@@ -147,6 +147,8 @@ export function AssistantMessageView({ msg, onAnswer, onPreview }: AssistantMess
     },
   };
 
+  const isStreaming = state.status === 'running' || state.status === 'thinking';
+
   return (
     <div className={styles.assistantMessage}>
       {msg.botName && (
@@ -233,9 +235,9 @@ export function AssistantMessageView({ msg, onAnswer, onPreview }: AssistantMess
       {state.responseText && (
         <div className={styles.responseContent}>
           <ReactMarkdown
-            key={`md-${state.responseText.length}`}
+            key={`md-${state.responseText.length}-${isStreaming ? 'stream' : 'done'}`}
             remarkPlugins={[remarkGfm]}
-            rehypePlugins={[rehypeHighlight]}
+            rehypePlugins={isStreaming ? [] : [rehypeHighlight]}
             components={markdownComponents as unknown as Record<string, () => ReactNode>}
           >
             {state.responseText}

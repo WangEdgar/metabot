@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import { generateWechatUin, encryptMedia, decryptMedia } from './wechat-crypto.js';
+import { proxyFetch } from '../utils/http.js';
 import type { Logger } from '../utils/logger.js';
 
 const DEFAULT_BASE_URL = 'https://ilinkai.weixin.qq.com';
@@ -432,7 +433,7 @@ export class WechatClient {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const resp = await fetch(url, {
+      const resp = await proxyFetch(url, {
         method,
         headers: this.buildHeaders(),
         body: body ? JSON.stringify(body) : undefined,

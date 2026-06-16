@@ -146,7 +146,7 @@ export function setupWebSocketServer(
   const subscriptions = new ChatSubscriptionManager();
 
   // Group manager for group chat
-  const groupManager = new GroupManager();
+  const groupManager = new GroupManager(wsLogger);
 
   // Handle HTTP upgrade requests
   server.on('upgrade', (req, socket, head) => {
