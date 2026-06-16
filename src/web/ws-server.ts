@@ -2,6 +2,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import * as crypto from 'node:crypto';
 import type { Server, IncomingMessage, ServerResponse } from 'node:http';
 import type { BotRegistry, BotInfo } from '../api/bot-registry.js';
 import type { Logger } from '../utils/logger.js';
@@ -11,6 +12,22 @@ import { ChatSubscriptionManager } from './chat-subscriptions.js';
 import { GroupManager, type ChatGroup } from './group-manager.js';
 import { StreamingASRSession, createStreamingASRSession, isStreamingASRAvailable } from '../api/streaming-asr.js';
 import type { SessionRegistry, SessionRecord, SessionMessage } from '../session/session-registry.js';
+
+// ─── Timing-safe secret comparison ─────────────────────────────────────────
+
+/**
+ * Constant-time comparison of two secrets. Both inputs are hashed with SHA-256
+ * first so the comparison runs over fixed-length (32-byte) buffers — this both
+ * equalizes length (crypto.timingSafeEqual throws on length mismatch) and stops
+ * the comparison itself from leaking the secret length via timing. Returns false
+ * for any nullish input.
+ */
+export function timingSafeStrEqual(a: string | undefined | null, b: string | undefined | null): boolean {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const ha = crypto.createHash('sha256').update(a).digest();
+  const hb = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
 
 // ─── Client → Server messages ──────────────────────────────────────────────
 
@@ -77,7 +94,7 @@ const MIME_TYPES: Record<string, string> = {
   '.map': 'application/json',
 };
 
-const HEARTBEAT_INTERVAL_MS = 60_000;
+const HEARTBEAT_INTERVAL_MS = 30_000;
 
 // Cache last known state per chatId+messageId for reconnection recovery.
 // Entries expire after 10 minutes.
@@ -129,7 +146,7 @@ export function setupWebSocketServer(
   const subscriptions = new ChatSubscriptionManager();
 
   // Group manager for group chat
-  const groupManager = new GroupManager(wsLogger);
+  const groupManager = new GroupManager();
 
   // Handle HTTP upgrade requests
   server.on('upgrade', (req, socket, head) => {
@@ -144,14 +161,10 @@ export function setupWebSocketServer(
     // Auth via ?token=SECRET query parameter (if secret is configured)
     if (secret) {
       const token = url.searchParams.get('token');
-      if (token !== secret) {
-        wsLogger.warn({ 
-          received: token ? token.substring(0, 3) + '...' : 'null',
-          receivedLen: token ? token.length : 0,
-          expectedLen: secret.length 
-        }, 'WebSocket connection rejected: invalid token');
+      if (!timingSafeStrEqual(token, secret)) {
         socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
         socket.destroy();
+        wsLogger.warn('WebSocket connection rejected: invalid token');
         return;
       }
     }
@@ -685,7 +698,7 @@ async function handleGroupChat(
 
   // Subscribe the client to the group chatId for receiving updates
   subscriptions.subscribe(chatId, ws);
-  // Subscribe to grouptalk chatIds so inter-bot mb talk calls are visible
+  // Subscribe to grouptalk chatIds so inter-bot metabot talk calls are visible
   for (const member of group.members) {
     subscriptions.subscribe(`grouptalk-${groupId}-${member}`, ws);
   }
@@ -751,46 +764,20 @@ export function serveStaticFiles(
   res: ServerResponse,
   url: string,
 ): boolean {
-  console.error('[serveStaticFiles] START url:', url, 'method:', req.method);
-  // Only handle GET and HEAD requests
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    console.error('[serveStaticFiles] Not GET or HEAD, returning false');
-    return false;
-  }
+  // Only handle GET /web/*
+  if (req.method !== 'GET') return false;
 
   // Redirect /web to /web/
   if (url === '/web') {
-    console.error('[serveStaticFiles] Redirecting /web to /web/');
     res.writeHead(301, { Location: '/web/' });
     res.end();
     return true;
   }
 
-  // Handle /web/* static files
-  if (url.startsWith('/web/')) {
-    console.error('[serveStaticFiles] Handling /web/* request');
-    return serveWebStaticFiles(req, res, url);
-  }
+  if (!url.startsWith('/web/')) return false;
 
-  // Handle /uploads/avatars/* static files
-  if (url.startsWith('/uploads/avatars/')) {
-    console.error('[serveStaticFiles] Handling /uploads/avatars/* request');
-    return serveAvatarFiles(req, res, url);
-  }
-
-  console.error('[serveStaticFiles] No match, returning false');
-  return false;
-}
-
-function serveWebStaticFiles(
-  req: IncomingMessage,
-  res: ServerResponse,
-  url: string,
-): boolean {
-  console.error('[serveWebStaticFiles] START url:', url, 'method:', req.method);
   // Strip query string for file path resolution
   const cleanUrl = url.includes('?') ? url.slice(0, url.indexOf('?')) : url;
-  console.error('[serveWebStaticFiles] cleanUrl:', cleanUrl);
 
   // Resolve the file path relative to dist/web/
   const webRoot = path.resolve(process.cwd(), 'dist', 'web');
@@ -802,7 +789,6 @@ function serveWebStaticFiles(
   }
 
   const fullPath = path.resolve(webRoot, filePath);
-  console.error('[serveWebStaticFiles] webRoot:', webRoot, 'filePath:', filePath, 'fullPath:', fullPath);
 
   // Security: prevent directory traversal
   if (!fullPath.startsWith(webRoot)) {
@@ -816,24 +802,15 @@ function serveWebStaticFiles(
     if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
       const ext = path.extname(fullPath).toLowerCase();
       const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      const content = fs.readFileSync(fullPath);
       // Hashed assets get long cache; index.html gets no-cache
       const isHashed = filePath.startsWith('assets/') && /-[a-zA-Z0-9]{8,}\./.test(filePath);
       const cacheControl = isHashed ? 'public, max-age=31536000, immutable' : 'no-cache';
-
-      if (req.method === 'HEAD') {
-        // For HEAD requests, just send headers without body
-        res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
-        res.end();
-        return true;
-      } else {
-        // For GET requests, send the file content
-        const content = fs.readFileSync(fullPath);
-        res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
-        res.end(content);
-        return true;
-      }
+      res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
+      res.end(content);
+      return true;
     }
-  } catch (err: any) {
+  } catch {
     // Fall through to SPA fallback
   }
 
@@ -860,63 +837,5 @@ function serveWebStaticFiles(
   // dist/web/ doesn't exist yet
   res.writeHead(404, { 'Content-Type': 'text/plain' });
   res.end('Web UI not found. Build the web frontend first.');
-  return true;
-}
-
-function serveAvatarFiles(
-  req: IncomingMessage,
-  res: ServerResponse,
-  url: string,
-): boolean {
-  // Strip query string for file path resolution
-  const cleanUrl = url.includes('?') ? url.slice(0, url.indexOf('?')) : url;
-
-  // Resolve the file path relative to uploads/avatars/
-  const avatarsRoot = path.resolve(process.cwd(), 'uploads', 'avatars');
-  const filePath = cleanUrl.slice('/uploads/avatars/'.length);
-
-  if (!filePath) {
-    res.writeHead(404, { 'Content-Type': 'text/plain' });
-    res.end('Not found');
-    return true;
-  }
-
-  const fullPath = path.resolve(avatarsRoot, filePath);
-
-  // Security: prevent directory traversal
-  if (!fullPath.startsWith(avatarsRoot)) {
-    res.writeHead(403, { 'Content-Type': 'text/plain' });
-    res.end('Forbidden');
-    return true;
-  }
-
-  // Try to serve the file
-  try {
-    if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
-      const ext = path.extname(fullPath).toLowerCase();
-      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-      // Avatar files get moderate cache (1 day) since they can be updated
-      const cacheControl = 'public, max-age=86400';
-
-      if (req.method === 'HEAD') {
-        // For HEAD requests, just send headers without body
-        res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
-        res.end();
-        return true;
-      } else {
-        // For GET requests, send the file content
-        const content = fs.readFileSync(fullPath);
-        res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
-        res.end(content);
-        return true;
-      }
-    }
-  } catch (err: any) {
-    // File not found or error reading
-  }
-
-  // Avatar file not found
-  res.writeHead(404, { 'Content-Type': 'text/plain' });
-  res.end('Avatar not found');
   return true;
 }
